@@ -1,8 +1,14 @@
 [package]
 name = "jv-cli"
+description = "CLI: lập chỉ mục / lấy giá trị / sinh dữ liệu test cho JSON viewer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
 jv-core = { path = "../jv-core" }
+clap.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

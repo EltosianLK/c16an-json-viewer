@@ -5,10 +5,12 @@
 #![warn(missing_docs)]
 
 pub mod error;
+pub mod index;
 pub mod scan;
 pub mod source;
 
 pub use error::{JvError, Result};
+pub use index::{Container, ContainerKind, RootValue, Span, StructuralIndex};
 pub use scan::ValueKind;
 pub use source::FileSource;
 

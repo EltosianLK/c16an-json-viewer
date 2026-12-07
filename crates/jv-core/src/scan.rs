@@ -35,16 +35,34 @@ pub fn skip_ws(b: &[u8], pos: usize) -> usize {
     pos + tail.iter().take_while(|&&c| is_ws(c)).count()
 }
 
+/// Số byte đầu của chuỗi được quét tuần tự trước khi chuyển sang `memchr2`
+/// (chuỗi JSON thường rất ngắn, chi phí khởi tạo `memchr2` khi đó trội hơn).
+const SHORT_STRING_SCAN: usize = 16;
+
 /// Cho `open_quote` là vị trí dấu `"` mở, trả vị trí **sau** dấu `"` đóng.
 ///
 /// Dùng `memchr2` tìm `"`/`\`; gặp `\` thì nhảy 2 byte. Không validate UTF-8
 /// hay tính hợp lệ của escape. Hết dữ liệu trước dấu đóng →
 /// [`JvError::UnterminatedString`] với offset của dấu mở.
+#[inline]
 pub fn string_end(b: &[u8], open_quote: usize) -> Result<usize> {
+    let mut i = open_quote + 1;
+    let fast_end = b.len().min(i + SHORT_STRING_SCAN);
+    while i < fast_end {
+        match b[i] {
+            b'"' => return Ok(i + 1),
+            b'\\' => i += 2,
+            _ => i += 1,
+        }
+    }
+    string_end_slow(b, open_quote, i)
+}
+
+/// Phần còn lại của [`string_end`], bắt đầu từ `i`, dùng `memchr2`.
+fn string_end_slow(b: &[u8], open_quote: usize, mut i: usize) -> Result<usize> {
     let unterminated = || JvError::UnterminatedString {
         offset: open_quote as u64,
     };
-    let mut i = open_quote + 1;
     while i < b.len() {
         let hit = i + memchr2(b'"', b'\\', &b[i..]).ok_or_else(unterminated)?;
         if b[hit] == b'"' {

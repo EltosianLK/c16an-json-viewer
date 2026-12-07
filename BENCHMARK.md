@@ -1,0 +1,36 @@
+# BENCHMARK
+
+## M2 — `StructuralIndex::build` (đơn luồng, cache nóng)
+
+**Máy:** container cloud Linux, 4 vCPU, 15 GiB RAM, Rust 1.97 `--release` (LTO thin, codegen-units=1).
+**Cách đo:** `jv-cli gen <f> --size-mb N --shape S` → `cat f > /dev/null` (làm nóng page cache) →
+`jv-cli index f` chạy 2–3 lần. "Peak RSS" đo bằng `getrusage` của tiến trình con.
+
+| File | Hình dạng | Container | Thời gian | Tốc độ | RAM index | Peak RSS |
+|---|---|---:|---:|---:|---:|---:|
+| 1 GiB | wide  | 19.823.810  | 1,58–1,67 s | **615–647 MiB/s** | 605 MiB  | 1,6 GiB |
+| 1 GiB | deep  | 34.144.881  | 1,83–1,95 s | **526–560 MiB/s** | 1,02 GiB | 2,0 GiB |
+| 1 GiB | mixed | 17.989.893  | 1,51–1,60 s | **641–679 MiB/s** | 549 MiB  | 1,5 GiB |
+| 5 GiB | wide  | 96.099.083  | 8,17–8,44 s | **607–626 MiB/s** | 2,86 GiB | 7,9 GiB |
+| 5 GiB | deep  | 167.345.553 | 9,11–9,76 s | **525–562 MiB/s** | 4,99 GiB | 10,0 GiB |
+| 5 GiB | mixed | 94.333.691  | 8,36–8,51 s | **601–612 MiB/s** | 2,81 GiB | 7,8 GiB |
+
+Mục tiêu spec ≥ 500 MB/s: **đạt** ở cả 6 cấu hình.
+
+### Ghi chú
+
+- **Peak RSS = trang file đã mmap + RAM index.** Trang mmap là page cache dùng chung, kernel thu hồi
+  được; phần thực sự cấp phát là cột "RAM index" (= 32 byte × container, đúng mục tiêu spec).
+- Dữ liệu sinh ra **rất dày container** (wide: ~1 container/54 byte, deep: ~1/31 byte) để thử tải
+  nặng; JSON thực tế thường thưa hơn nhiều → index nhỏ hơn và quét nhanh hơn.
+- `deep` chậm nhất vì mỗi bản ghi lồng 9 cấp với key ngắn → chi phí push container chiếm ưu thế.
+- File 1 GiB `wide` có ~79 triệu phần tử trong mảng gốc; `mixed` chứa một chuỗi đơn 100 MiB và chuỗi
+  lồng 100.000 cấp.
+
+### Tối ưu đã áp dụng ở M2 (đo trên 1 GiB, trước → sau)
+
+1. Kiểm tra tiến độ/huỷ theo khối 64 MiB thay vì mỗi byte + bảng tra 256 byte cho ký tự cấu trúc:
+   wide ~530 → ~615 MiB/s, mixed ~540 → ~640 MiB/s.
+2. `string_end`: quét tuần tự 16 byte đầu trước khi gọi `memchr2` (chuỗi JSON thường ngắn): cải thiện
+   nhỏ, nằm trong nhiễu đo.
+3. Đã thử `Vec::with_capacity(len/30)` cho danh sách container: không cải thiện rõ → bỏ (KISS).
