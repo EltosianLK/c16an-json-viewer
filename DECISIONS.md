@@ -47,3 +47,36 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     hợp lệ và số container khớp index (spec đã cho phép `serde_json`).
 19. **Định dạng số trong CLI** dùng dấu `.` phân tách hàng nghìn (kiểu Việt Nam), đơn vị nhị phân
     (KiB/MiB/GiB).
+
+## M3
+
+20. **`Navigator` sở hữu dữ liệu qua `Arc`** (`Arc<dyn ByteSource>`, `Arc<StructuralIndex>`) thay vì
+    mượn `&'a [u8]` như phác thảo `Navigator<'a>` trong spec: `TreeModel` (M4) cần giữ Navigator và
+    cache checkpoint lâu dài — mượn sẽ thành struct tự tham chiếu. `ChildIter<'a>` vẫn mượn từ
+    `&'a Navigator`. Thêm trait `ByteSource` (impl cho `FileSource` và `Vec<u8>`) để test chạy trên bộ nhớ.
+21. **`checkpoints()` trả `Result<Arc<Vec<u64>>>`** (spec ghi `Arc<Vec<u64>>`): lập checkpoint phải
+    duyệt con nên có thể gặp lỗi cú pháp. Phần tử 0 luôn là `c.start + 1`; chỉ cache container có
+    `child_count > page`. Mutex bị poison vẫn dùng tiếp (dữ liệu chỉ là cache).
+22. **Tìm `end` của container con bằng galloping search từ con trỏ** thay vì `binary_search` toàn
+    index mỗi lần: con kế tiếp luôn nằm sau con trước trong danh sách container → O(log khoảng cách)
+    và gần như không cache miss. Mảng 79 triệu phần tử: ~16 ns/con.
+23. **Navigator validate nhẹ**: thiếu `:`/`,`, dấu phẩy thừa, key không phải chuỗi, từ khoá
+    `true/false/null` sai → `Syntax { offset, expected }`. Số không được validate. Lỗi trả một lần
+    rồi iterator kết thúc.
+24. **`nth_child`** (thêm, spec không nêu): truy cập con thứ n qua checkpoint; trang đầu
+    (`n < page`) không cần lập checkpoint.
+25. **Thêm `root_entry()`, `container_of()`, `ChildEntry::start()`**: tiện ích dùng chung cho
+    `path::resolve`, TreeModel (M4) và reveal (M5).
+26. **`path.rs` làm luôn phần sinh JSONPath (`format_path`) ở M3** (spec xếp ở M4) vì `get` cần
+    parser và lỗi `PathNotFound` cần in đường dẫn; nhờ vậy test round-trip format → parse có ngay.
+    Parser chấp nhận thêm `["key"]` và `.key` chứa ký tự không phải định danh (gõ tay tiện hơn).
+27. **Key trùng lặp → `resolve` lấy key đầu tiên** (serde_json lấy key cuối). Viewer hiển thị
+    mọi key nên "đầu tiên" khớp với dòng người dùng thấy trước.
+28. **`decode_string`** (`serde_json::from_slice::<String>`) có fallback lossy khi escape/UTF-8 sai
+    → không panic. So khớp key không cấp phát nếu key thô không chứa `\`.
+29. **Lỗi mới**: `InvalidPath { position, reason }`, `PathNotFound { path }` (không gắn offset dữ liệu).
+30. **CLI**: tiến độ chỉ in khi stderr là terminal; lỗi in một dòng `Lỗi: …` và mã thoát 1 (không in
+    backtrace của anyhow). `get -v` in loại, kích thước, offset, thời gian index/tra cứu ra stderr.
+31. **Proptest so với chính văn bản đã serialize** (parse lại bằng serde_json) thay vì `Value` gốc,
+    vì parser serde_json mặc định (không bật `float_roundtrip`) có thể lệch 1 ULP với số thực.
+    Đã kiểm chứng test bắt lỗi bằng mutation (cài lỗi cố ý → proptest fail và thu gọn input).

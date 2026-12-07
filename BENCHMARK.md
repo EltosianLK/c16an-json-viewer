@@ -34,3 +34,17 @@ Mục tiêu spec ≥ 500 MB/s: **đạt** ở cả 6 cấu hình.
 2. `string_end`: quét tuần tự 16 byte đầu trước khi gọi `memchr2` (chuỗi JSON thường ngắn): cải thiện
    nhỏ, nằm trong nhiễu đo.
 3. Đã thử `Vec::with_capacity(len/30)` cho danh sách container: không cải thiện rõ → bỏ (KISS).
+
+## M3 — Navigator / `jv-cli get` (file 1 GiB, cache nóng)
+
+| Truy vấn | File | Tra cứu | Ghi chú |
+|---|---|---:|---|
+| `$[999]` | wide (79,3 tr phần tử) | < 1 ms | trang đầu, không cần checkpoint |
+| `$[1000]`, `$[50000000]`, `$[79000000]` | wide | 1,29–1,43 s | lần đầu: lập checkpoint cho **79,3 triệu** con (~16 ns/con) |
+| `$.data[60000000]` | mixed (~71 tr phần tử) | 1,21 s | như trên |
+| `$.meta` | mixed | < 1 ms | |
+| `$.deep.d[0].d[0].d` | mixed | 63 ms | phải lướt qua chuỗi `big_text` 100 MiB đứng trước (memchr) |
+| `$.big_text` | mixed | 71 ms | giá trị 100 MiB |
+
+Ước tính mảng 50 triệu phần tử: ~0,8 s cho lần bung đầu (mục tiêu M4 < 1 s) — sát ngưỡng, sẽ đo
+lại trong M4 với TreeModel; checkpoint được cache nên các lần sau tức thì.

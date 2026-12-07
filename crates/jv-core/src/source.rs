@@ -74,6 +74,26 @@ impl FileSource {
     }
 }
 
+/// Nguồn byte chỉ-đọc dùng chung giữa các luồng (mmap hoặc bộ nhớ).
+///
+/// Cho phép `Navigator`/`TreeModel` sở hữu dữ liệu qua `Arc` và test chạy trên `Vec<u8>`.
+pub trait ByteSource: Send + Sync {
+    /// Toàn bộ nội dung (đã bỏ BOM nếu có).
+    fn bytes(&self) -> &[u8];
+}
+
+impl ByteSource for FileSource {
+    fn bytes(&self) -> &[u8] {
+        FileSource::bytes(self)
+    }
+}
+
+impl ByteSource for Vec<u8> {
+    fn bytes(&self) -> &[u8] {
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

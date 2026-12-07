@@ -71,6 +71,22 @@ pub enum JvError {
     /// Tác vụ bị người dùng huỷ.
     #[error("đã huỷ")]
     Cancelled,
+
+    /// Biểu thức đường dẫn (`$.a[0]`) sai cú pháp.
+    #[error("đường dẫn sai tại ký tự thứ {position}: {reason}")]
+    InvalidPath {
+        /// Vị trí byte trong chuỗi đường dẫn.
+        position: usize,
+        /// Mô tả lỗi.
+        reason: &'static str,
+    },
+
+    /// Đường dẫn hợp lệ nhưng không tồn tại trong dữ liệu.
+    #[error("không tìm thấy: {path}")]
+    PathNotFound {
+        /// Tiền tố đường dẫn tới đoạn không tìm thấy (gồm đoạn đó).
+        path: String,
+    },
 }
 
 impl JvError {
@@ -83,7 +99,12 @@ impl JvError {
             | Self::Unclosed { offset }
             | Self::TrailingData { offset }
             | Self::Syntax { offset, .. } => Some(*offset),
-            Self::Io { .. } | Self::EmptyFile | Self::NoRootValue | Self::Cancelled => None,
+            Self::Io { .. }
+            | Self::EmptyFile
+            | Self::NoRootValue
+            | Self::Cancelled
+            | Self::InvalidPath { .. }
+            | Self::PathNotFound { .. } => None,
         }
     }
 }

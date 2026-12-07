@@ -3,14 +3,16 @@
 mod gen;
 
 use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::{BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
-use jv_core::{FileSource, StructuralIndex};
+use jv_core::{path, Config, FileSource, Navigator, StructuralIndex};
 
 use gen::{GenOptions, Shape};
 
@@ -32,6 +34,16 @@ enum Cmd {
         /// File JSON.
         file: PathBuf,
     },
+    /// In giá trị raw theo đường dẫn, ví dụ `$.a.b[3]['x y']`.
+    Get {
+        /// File JSON.
+        file: PathBuf,
+        /// Đường dẫn bắt đầu bằng `$`.
+        path: String,
+        /// In thời gian lập chỉ mục / tra cứu ra stderr.
+        #[arg(short, long)]
+        verbose: bool,
+    },
     /// Sinh file JSON test.
     Gen {
         /// File đầu ra.
@@ -48,28 +60,53 @@ enum Cmd {
     },
 }
 
-fn main() -> anyhow::Result<()> {
-    match Cli::parse().cmd {
+fn main() -> ExitCode {
+    let result = match Cli::parse().cmd {
         Cmd::Index { file } => cmd_index(&file),
+        Cmd::Get {
+            file,
+            path,
+            verbose,
+        } => cmd_get(&file, &path, verbose),
         Cmd::Gen {
             out,
             size_mb,
             shape,
             depth,
         } => cmd_gen(&out, size_mb, shape, depth),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Lỗi: {e:#}");
+            ExitCode::FAILURE
+        }
     }
 }
 
-fn cmd_index(path: &Path) -> anyhow::Result<()> {
+/// Mở file + lập chỉ mục, in tiến độ ra stderr. Trả kèm số giây lập chỉ mục.
+fn open_and_index(path: &Path) -> anyhow::Result<(FileSource, StructuralIndex, f64)> {
     let src = FileSource::open(path)?;
     let len = src.len();
+    let tty = std::io::stderr().is_terminal();
     let started = Instant::now();
-    let progress = |pos: u64| eprint!("\rĐang lập chỉ mục {:>3}%", pos * 100 / len.max(1));
+    let progress = |pos: u64| {
+        if tty {
+            eprint!("\rĐang lập chỉ mục {:>3}%", pos * 100 / len.max(1));
+        }
+    };
     let built = StructuralIndex::build(src.bytes(), &progress, &AtomicBool::new(false));
     let secs = started.elapsed().as_secs_f64();
-    eprintln!();
+    if tty {
+        eprint!("\r\x1b[2K");
+    }
     let idx = built.with_context(|| format!("lập chỉ mục {} thất bại", path.display()))?;
+    Ok((src, idx, secs))
+}
 
+fn cmd_index(path: &Path) -> anyhow::Result<()> {
+    let (src, idx, secs) = open_and_index(path)?;
+    let len = src.len();
     println!("File:        {}", path.display());
     println!("Kích thước:  {} ({} byte)", human(len), group(len));
     println!("Gốc:         {:?}", idx.root().kind);
@@ -84,6 +121,28 @@ fn cmd_index(path: &Path) -> anyhow::Result<()> {
         human(idx.memory_bytes() as u64),
         std::mem::size_of::<jv_core::Container>()
     );
+    Ok(())
+}
+
+fn cmd_get(file: &Path, path: &str, verbose: bool) -> anyhow::Result<()> {
+    let segments = path::parse_path(path)?;
+    let (src, idx, index_secs) = open_and_index(file)?;
+    let nav = Navigator::new(Arc::new(src), Arc::new(idx), Config::default().page);
+    let started = Instant::now();
+    let entry = path::resolve(&nav, &segments)?;
+    let lookup_secs = started.elapsed().as_secs_f64();
+    let value = &nav.bytes()[entry.value.start as usize..entry.value.end as usize];
+    let mut out = std::io::stdout().lock();
+    out.write_all(value)?;
+    out.write_all(b"\n")?;
+    if verbose {
+        eprintln!(
+            "{:?} · {} · offset {} · index {index_secs:.3} s · tra cứu {lookup_secs:.3} s",
+            entry.kind,
+            human(entry.value.len()),
+            entry.value.start
+        );
+    }
     Ok(())
 }
 
