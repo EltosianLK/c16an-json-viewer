@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc f92d2561d74cb8dfce288a14b10f36817045c926f8f4fec0f6a423352505b10d # shrinks to value = Object {"": Null, "\u{897}": Number(-1000000000000000), "ଡ଼ଡ଼0 \\a𐕯  0A0\"🃁0 Aᱍ0 a ": Null, "𐖻  aaA": Null, "𞓐aᤰa 𑏗0\u{591}𖭛\"aaa𑋰￼೦A ": Number(10000000000000000000)}, pretty = false, page = 2, picks = [Index(10997097428557617310)]

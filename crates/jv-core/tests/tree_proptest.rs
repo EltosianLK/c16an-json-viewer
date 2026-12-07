@@ -43,8 +43,58 @@ fn check_round_trip(m: &mut TreeModel) {
     }
 }
 
+/// `reveal(off)` trả nút nhỏ nhất chứa `off`, và nút đó đang hiển thị.
+fn check_reveal(m: &mut TreeModel, off: u64) {
+    let id = m
+        .reveal(off)
+        .unwrap_or_else(|e| panic!("reveal {off}: {e}"));
+    assert!(
+        m.visible_rows().contains(&id),
+        "offset {off}: nút không hiển thị"
+    );
+    let root = m.navigator().root_entry();
+    if !root.value.contains(off) {
+        assert_eq!(id, TreeModel::ROOT, "offset {off} ngoài gốc");
+        return;
+    }
+    let entry = *m.entry(id).expect("reveal luôn trả nút giá trị");
+    assert!(
+        entry.start() <= off && off < entry.value.end,
+        "offset {off} ngoài {}",
+        m.path_of(id)
+    );
+    // Nhỏ nhất: offset bên trong container thì không con nào chứa nó.
+    if let (Some(c), true) = (m.navigator().container_of(&entry), off > entry.value.start) {
+        let c = *c;
+        for child in m.navigator().children(&c) {
+            let child = child.unwrap();
+            assert!(
+                !(child.start() <= off && off < child.value.end),
+                "offset {off}: {} chưa phải nút nhỏ nhất",
+                m.path_of(id)
+            );
+        }
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn reveal_finds_smallest_visible_node(
+        value in arb_json(),
+        pretty in any::<bool>(),
+        page in 2u64..5,
+        picks in prop::collection::vec(any::<prop::sample::Index>(), 1..40),
+    ) {
+        let bytes = if pretty { serde_json::to_vec_pretty(&value) } else { serde_json::to_vec(&value) }.unwrap();
+        let len = bytes.len();
+        let index = StructuralIndex::build(&bytes, &|_| {}, &AtomicBool::new(false)).unwrap();
+        let mut m = TreeModel::new(Arc::new(index), Arc::new(bytes), page);
+        for pick in picks {
+            check_reveal(&mut m, pick.index(len) as u64);
+        }
+    }
 
     #[test]
     fn every_node_path_resolves_back_to_it(value in arb_json(), pretty in any::<bool>(), page in 2u64..5) {

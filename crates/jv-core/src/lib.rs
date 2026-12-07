@@ -10,6 +10,7 @@ pub mod navigator;
 pub mod path;
 pub mod preview;
 pub mod scan;
+pub mod search;
 pub mod source;
 pub mod tree;
 

@@ -6,6 +6,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use jv_core::search::{find_in_range, DEFAULT_CHUNK};
 use jv_core::{StructuralIndex, TreeModel};
 
 const N: u64 = 50_000_000;
@@ -44,7 +45,9 @@ fn expand_50m_array() {
     let (index, _) = timed("index", || {
         StructuralIndex::build(&bytes, &|_| {}, &AtomicBool::new(false)).unwrap()
     });
-    let mut m = TreeModel::new(Arc::new(index), Arc::new(bytes), 1000);
+    let index = Arc::new(index);
+    let bytes = Arc::new(bytes);
+    let mut m = TreeModel::new(Arc::clone(&index), bytes.clone(), 1000);
 
     let (_, root) = timed("bung gốc (50 nhóm)", || {
         m.expand(TreeModel::ROOT).unwrap()
@@ -71,6 +74,33 @@ fn expand_50m_array() {
     let (rows, _) = timed("visible_rows", || m.visible_rows().len());
     eprintln!("dòng hiển thị: {rows}, số nút: {}", m.node_count());
 
+    // Tìm kiếm + reveal trên cây mới (chưa có checkpoint).
+    let mut fresh = TreeModel::new(index, bytes.clone(), 1000);
+    let needle = br#"{"k":49999999}"#;
+    let (hit, _) = timed("tìm kiếm (memmem, quét ~toàn bộ 490 MiB)", || {
+        find_in_range(
+            &bytes,
+            needle,
+            0,
+            bytes.len(),
+            DEFAULT_CHUNK,
+            &|_| {},
+            &AtomicBool::new(false),
+        )
+        .unwrap()
+        .unwrap()
+    });
+    let (id, revealed) = timed("reveal kết quả LẦN ĐẦU (lập checkpoint)", || {
+        fresh.reveal(hit).unwrap() // đúng dấu mở `{` của phần tử
+    });
+    assert_eq!(fresh.path_of(id), "$[49999999]");
+    let inner = fresh.reveal(hit + 6).unwrap(); // trong số 49999999
+    assert_eq!(fresh.path_of(inner), "$[49999999].k");
+
+    assert!(
+        revealed < Duration::from_secs(3),
+        "reveal quá chậm: {revealed:?}"
+    );
     assert!(root < Duration::from_millis(50));
     assert!(
         first_leaf < Duration::from_secs(3),

@@ -109,3 +109,16 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
 43. **Phương thức nội bộ `PathParser::expect` đổi tên thành `consume`** để không nhầm với
     `Option::expect` khi rà quy tắc "không `unwrap`/`expect`".
 44. **Test chia `tests/common/mod.rs`** (bộ sinh JSON ngẫu nhiên) cho 2 proptest (DRY).
+
+## M5
+
+45. **`search.rs` có 3 mức API**: `find_next` (đúng chữ ký spec, không tiến độ), `find_in_range`
+    (theo khối 64 MiB, báo tiến độ, huỷ được; khối gối nhau `needle.len() − 1` byte để không bỏ sót
+    kết quả vắt qua ranh giới) và `find_wrapping` (tìm tới cuối rồi quay vòng từ đầu — cho F3).
+    Luồng nền do GUI quản lý; core chỉ cung cấp hàm thuần có `progress`/`cancel`.
+46. **`reveal(offset)` trả nút nhỏ nhất chứa offset**: offset trong key / đúng dấu mở / trong giá trị
+    vô hướng → nút giá trị đó; trên `,` `:` whitespace hoặc dấu đóng → container; ngoài giá trị gốc →
+    gốc. Trang chứa offset tìm bằng binary search trên checkpoint, đi xuống các cấp nhóm và trong
+    trang bằng binary search (không duyệt tuần tự).
+47. **Proptest reveal mạnh hơn spec mục 8.3**: ngoài "span chứa offset" còn kiểm tra nút là nhỏ nhất
+    (không con nào chứa offset) và đang hiển thị (mọi tổ tiên đã bung). Đã kiểm chứng bằng mutation.

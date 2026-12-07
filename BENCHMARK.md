@@ -67,3 +67,10 @@ Dữ liệu 490 MiB: 3/4 số, 1/4 object nhỏ `{"k":i}`; page = 1000.
 Tiêu chí spec "bung mảng 50 triệu phần tử < 1 s lần đầu, tức thì các lần sau": **đạt**.
 Bung gốc và các cấp nhóm không cần checkpoint; chỉ lần đầu mở một trang lá (không phải trang
 đầu) mới phải duyệt toàn bộ container một lần.
+
+## M5 — Tìm kiếm + reveal (cùng dữ liệu 50 triệu phần tử, 490 MiB)
+
+| Thao tác | Thời gian |
+|---|---:|
+| Tìm `{"k":49999999}` (gần cuối, quét ~toàn bộ) | 85 ms (~5,8 GB/s) |
+| `reveal` kết quả trên cây mới (gồm lập checkpoint 50 triệu con) | 590–703 ms |

@@ -267,6 +267,67 @@ impl TreeModel {
             .map(|e| preview::detail(self.nav.bytes(), e.value, &self.cfg))
     }
 
+    /// Bung cây tới nút **nhỏ nhất** chứa `offset` và trả về nút đó (lặp, không đệ quy).
+    ///
+    /// - Offset trong key, đúng dấu mở, hoặc trong giá trị vô hướng → nút của giá trị đó.
+    /// - Offset trên `,`, `:`, whitespace hoặc dấu đóng của container → nút container.
+    /// - Offset ngoài giá trị gốc (whitespace đầu/cuối file) → gốc.
+    pub fn reveal(&mut self, offset: u64) -> Result<NodeId> {
+        let mut cur = Self::ROOT;
+        loop {
+            let Some(entry) = self.entry(cur).copied() else {
+                return Ok(cur);
+            };
+            let inside = offset > entry.value.start && offset < entry.value.end;
+            let Some(c) = self.nav.container_of(&entry).copied() else {
+                return Ok(cur);
+            };
+            if !inside {
+                return Ok(cur);
+            }
+            let page_node = self.descend_to_page(cur, &c, offset)?;
+            match self.child_containing(page_node, offset) {
+                Some(child) => cur = child,
+                None => return Ok(cur),
+            }
+        }
+    }
+
+    /// Bung `node` (container `c`) và các nhóm cần thiết, trả nút có con là các
+    /// giá trị thật thuộc trang chứa `offset` (xác định bằng checkpoint).
+    fn descend_to_page(&mut self, node: NodeId, c: &Container, offset: u64) -> Result<NodeId> {
+        self.expand(node)?;
+        if c.child_count <= self.nav.page() {
+            return Ok(node);
+        }
+        let cps = self.nav.checkpoints(c)?;
+        let page_index = cps.partition_point(|&cp| cp <= offset).saturating_sub(1) as u64;
+        let wanted = page_index * self.nav.page();
+        let mut cur = node;
+        loop {
+            self.expand(cur)?;
+            let children = self.children(cur).unwrap_or_default();
+            let pos = children.partition_point(|&id| match self.nodes[id].kind {
+                NodeKind::Group { from, .. } => from <= wanted,
+                NodeKind::Value { .. } => true,
+            });
+            match children.get(pos.saturating_sub(1)) {
+                Some(&id) if matches!(self.nodes[id].kind, NodeKind::Group { .. }) => cur = id,
+                _ => return Ok(cur),
+            }
+        }
+    }
+
+    /// Con (giá trị thật) của `parent` có span `[key/value start, value end)` chứa `offset`.
+    fn child_containing(&self, parent: NodeId, offset: u64) -> Option<NodeId> {
+        let children = self.children(parent)?;
+        let start_of = |id: NodeId| self.entry(id).map_or(u64::MAX, ChildEntry::start);
+        let pos = children.partition_point(|&id| start_of(id) <= offset);
+        let id = *children.get(pos.checked_sub(1)?)?;
+        let entry = self.entry(id)?;
+        (offset < entry.value.end).then_some(id)
+    }
+
     fn is_expandable(&self, id: NodeId) -> bool {
         match &self.nodes[id].kind {
             NodeKind::Value { entry } => self
@@ -555,6 +616,84 @@ mod tests {
         m.expand(groups[0]).unwrap();
         let err = m.expand(groups[1]).unwrap_err();
         assert_eq!(err.offset(), Some(9));
+    }
+
+    /// Span hiển thị của nút: `[key/value start, value end)`; nhóm → container.
+    fn node_span(m: &TreeModel, id: NodeId) -> (u64, u64) {
+        match m.kind(id) {
+            NodeKind::Value { entry } => (entry.start(), entry.value.end),
+            NodeKind::Group {
+                container_start, ..
+            } => {
+                let c = m.navigator().index().container_at(container_start).unwrap();
+                (c.start, c.end)
+            }
+        }
+    }
+
+    #[test]
+    fn reveal_every_offset_small_doc() {
+        let s = r#" {"a": [1, {"b": "x,]"}, []], "c": {"d": null}, "e": 3} "#;
+        for page in [2, 3, 1000] {
+            let mut m = model(s, page);
+            for off in 0..s.len() as u64 {
+                let id = m.reveal(off).unwrap();
+                let (start, end) = node_span(&m, id);
+                if id != TreeModel::ROOT {
+                    assert!(
+                        start <= off && off < end,
+                        "page {page} off {off}: {}",
+                        m.path_of(id)
+                    );
+                }
+                assert!(m.visible_rows().contains(&id), "nút phải hiển thị");
+            }
+        }
+    }
+
+    #[test]
+    fn reveal_examples() {
+        let s = r#"{"a":[10,{"b":"hello"}],"k":1}"#;
+        let mut m = model(s, 1000);
+        let at = |needle: &str| s.find(needle).unwrap() as u64;
+        let cases = [
+            (at("hello") + 2, "$.a[1].b"),
+            (at("\"b\""), "$.a[1].b"), // trong key
+            (at("10") + 1, "$.a[0]"),
+            (at("{\"b"), "$.a[1]"), // đúng dấu mở
+            (at(",{"), "$.a"),      // dấu phẩy giữa các con
+            (at("]"), "$.a"),       // dấu đóng
+            (at("1}"), "$.k"),
+            (0, "$"),
+        ];
+        for (off, want) in cases {
+            let id = m.reveal(off).unwrap();
+            assert_eq!(m.path_of(id), want, "offset {off}");
+        }
+    }
+
+    #[test]
+    fn reveal_through_nested_groups() {
+        let s = array_of(1_000_001);
+        let mut m = model(&s, 1000);
+        let off = s.find(",765432,").unwrap() as u64 + 3;
+        let id = m.reveal(off).unwrap();
+        assert_eq!(m.path_of(id), "$[765432]");
+        assert_eq!(m.row(id).preview, "765432");
+        let rows = m.visible_rows().to_vec();
+        assert!(rows.contains(&id));
+        // gốc + 2 nhóm cấp 1 + 1000 nhóm cấp 2 + 1000 phần tử.
+        assert_eq!(rows.len(), 1 + 2 + 1000 + 1000);
+    }
+
+    #[test]
+    fn reveal_deep_100k() {
+        const DEPTH: usize = 100_000;
+        let s = format!("{}\"x\"{}", "[".repeat(DEPTH), "]".repeat(DEPTH));
+        let mut m = model(&s, 1000);
+        let id = m.reveal(DEPTH as u64 + 1).unwrap();
+        assert_eq!(m.row(id).depth, DEPTH as u32);
+        assert_eq!(m.row(id).kind, RowKind::Value(ValueKind::String));
     }
 
     #[test]
