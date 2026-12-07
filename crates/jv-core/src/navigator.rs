@@ -144,6 +144,31 @@ impl Navigator {
             .transpose()
     }
 
+    /// Lập sẵn (và cache) checkpoint cho mọi container trên đường từ gốc tới nút
+    /// chứa `offset`. Gọi ở luồng nền trước [`crate::TreeModel::reveal`] để luồng
+    /// UI không phải duyệt mảng lớn. Mỗi cấp chỉ duyệt tối đa một trang.
+    pub fn warm_path(&self, offset: u64) -> Result<()> {
+        let mut entry = self.root_entry();
+        while let Some(c) = self.container_of(&entry).copied() {
+            if offset <= c.start || offset >= c.end {
+                break;
+            }
+            let cps = self.checkpoints(&c)?;
+            let k = cps.partition_point(|&cp| cp <= offset).saturating_sub(1);
+            let from = cps.get(k).copied().unwrap_or(c.start + 1);
+            let hit = self
+                .children_from(&c, from, k as u64 * self.page)
+                .take(usize::try_from(self.page).unwrap_or(usize::MAX))
+                .find(|e| e.as_ref().map_or(true, |e| offset < e.value.end))
+                .transpose()?;
+            match hit {
+                Some(e) if e.start() <= offset => entry = e,
+                _ => break,
+            }
+        }
+        Ok(())
+    }
+
     fn build_checkpoints(&self, c: &Container) -> Result<Vec<u64>> {
         let mut cps = vec![c.start + 1];
         if c.child_count <= self.page {
@@ -318,6 +343,19 @@ mod tests {
 
     fn nav(s: &str) -> Navigator {
         nav_with_page(s, 1000)
+    }
+
+    #[test]
+    fn warm_path_caches_checkpoints_along_the_path() {
+        let body: Vec<String> = (0..50).map(|i| format!("[{i},{{\"k\":{i}}}]")).collect();
+        let s = format!("{{\"a\":[{}]}}", body.join(","));
+        let n = nav_with_page(&s, 4);
+        let target = s.find("\"k\":37").unwrap() as u64;
+        n.warm_path(target).unwrap();
+        let cached: Vec<u64> = n.cache().keys().copied().collect();
+        let outer = n.index().containers()[1]; // mảng "a" (50 con > page)
+        assert_eq!(cached, vec![outer.start], "chỉ container lớn được cache");
+        n.warm_path(u64::MAX).unwrap(); // ngoài file: không lỗi
     }
 
     fn root_container(n: &Navigator) -> Container {

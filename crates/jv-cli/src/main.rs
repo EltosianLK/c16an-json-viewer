@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
-use jv_core::preview::human_size as human;
+use jv_core::preview::{group_digits as group, human_size as human};
 use jv_core::{path, Config, FileSource, Navigator, StructuralIndex};
 
 use gen::{GenOptions, Shape};
@@ -168,30 +168,4 @@ fn cmd_gen(out: &Path, size_mb: u64, shape: Shape, depth: usize) -> anyhow::Resu
         started.elapsed().as_secs_f64()
     );
     Ok(())
-}
-
-/// `12345678` → `12.345.678` (phân tách hàng nghìn kiểu Việt Nam).
-fn group(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, ch) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('.');
-        }
-        out.push(ch);
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn formatting_helpers() {
-        assert_eq!(group(0), "0");
-        assert_eq!(group(999), "999");
-        assert_eq!(group(1000), "1.000");
-        assert_eq!(group(12_345_678), "12.345.678");
-    }
 }

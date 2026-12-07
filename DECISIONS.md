@@ -122,3 +122,28 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     trang bằng binary search (không duyệt tuần tự).
 47. **Proptest reveal mạnh hơn spec mục 8.3**: ngoài "span chứa offset" còn kiểm tra nút là nhỏ nhất
     (không con nào chứa offset) và đang hiển thị (mọi tổ tiên đã bung). Đã kiểm chứng bằng mutation.
+
+## M6
+
+48. **GUI tách 4 module theo trách nhiệm**: `job.rs` (luồng nền + `mpsc`, drop = huỷ), `document.rs`
+    (file đang mở: cây, dòng chọn, cuộn — không phụ thuộc egui), `app.rs` (trạng thái + hành động +
+    phím tắt), `view.rs` (chỉ vẽ). `JvApp::draw(&mut Ui)` không cần `eframe::Frame` nên test
+    headless chạy được qua `egui::Context::run_ui`.
+49. **Ctrl+C xử lý qua `Event::Copy`**: egui-winit đổi Ctrl+C thành sự kiện `Copy`, không phải phím
+    `C`. Phím điều hướng/copy chỉ xử lý khi không ô nhập nào có focus; Ctrl+O/Ctrl+F/F3 luôn nhận.
+50. **Phím bổ sung ngoài spec**: Home/End/PageUp/PageDown (20 dòng) — cần thiết khi có hàng triệu dòng.
+51. **Giới hạn hiển thị**: thụt lề tối đa 48 cấp, sâu hơn hiện `⋯N` ở đầu dòng (file lồng 100.000
+    cấp vẫn vẽ được); panel chi tiết hiển thị tối đa 256 KB; "Copy value" từ chối giá trị > 16 MB
+    (báo trên status bar) để không treo clipboard.
+52. **Lỗi khi mở file mới không xoá file đang xem**; status bar hiển thị lỗi kèm offset và thời gian
+    mở file thành công.
+53. **Reveal không chặn UI**: job tìm kiếm ở luồng nền gọi thêm `Navigator::warm_path(offset)` để
+    lập và cache checkpoint của mọi container trên đường đi; `TreeModel` giữ `Arc<Navigator>`
+    (`shared_navigator()`) nên cache dùng chung. Luồng UI chỉ còn bung các trang cần thiết
+    (~50 ms với mảng 71 triệu phần tử thay vì ~0,9 s).
+54. **Lỗi đã bắt nhờ chạy GUI thật**: `poll_jobs` từng `take()` job tìm kiếm mỗi frame (kể cả khi
+    chưa xong) → job bị drop = huỷ ngầm. Test headless với file nhỏ không lộ vì job xong trước frame
+    kế tiếp. Đã sửa và thêm test hồi quy dùng job chậm.
+55. **eframe dùng renderer wgpu** (mặc định của 0.38). Trên Linux cần `libxkbcommon-x11` lúc chạy và
+    một driver Vulkan/GL (đã kiểm thử trong Xvfb với Mesa lavapipe). `preview::group_digits` chuyển
+    vào core để GUI và CLI dùng chung (DRY).

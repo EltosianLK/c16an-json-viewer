@@ -74,3 +74,18 @@ Bung gốc và các cấp nhóm không cần checkpoint; chỉ lần đầu mở
 |---|---:|
 | Tìm `{"k":49999999}` (gần cuối, quét ~toàn bộ) | 85 ms (~5,8 GB/s) |
 | `reveal` kết quả trên cây mới (gồm lập checkpoint 50 triệu con) | 590–703 ms |
+
+## M6 — GUI (release, Xvfb + Mesa lavapipe, page cache nóng)
+
+File `mixed.json` 1,00 GiB, 17.989.893 container, mảng `data` 71.559.563 phần tử.
+
+| Thao tác | Thời gian |
+|---|---:|
+| Mở file → hiện cây gốc (index ở luồng nền, status "mở trong …") | 1,05–1,23 s |
+| Tìm `"k":60000006` (offset 916 MB) | 120 ms |
+| `warm_path` ở luồng nền (lập checkpoint 71,5 triệu con) | 922 ms |
+| `reveal` trên luồng UI sau khi warm | 54 ms |
+| Một frame khi có > 1 triệu dòng hiển thị (test headless, bản debug) | ~8 ms |
+
+Ảnh chụp: `docs/gui-dieu-huong.png`, `docs/gui-tim-kiem.png`. Khi page cache nguội (đọc từ đĩa)
+thời gian mở tăng theo tốc độ đĩa (đo được 6,5 s trên máy ảo này).

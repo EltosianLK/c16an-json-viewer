@@ -82,7 +82,7 @@ pub struct RowView {
 /// Các phương thức nhận `NodeId` panic nếu id không do chính model này cấp
 /// (lỗi lập trình, không phải lỗi dữ liệu — dữ liệu hỏng luôn trả `JvError`).
 pub struct TreeModel {
-    nav: Navigator,
+    nav: Arc<Navigator>,
     cfg: Config,
     nodes: Vec<TreeNode>,
     rows: Vec<NodeId>,
@@ -112,7 +112,7 @@ impl TreeModel {
             page: cfg.page.max(MIN_PAGE),
             ..cfg
         };
-        let nav = Navigator::new(src, index, cfg.page);
+        let nav = Arc::new(Navigator::new(src, index, cfg.page));
         let root = TreeNode {
             kind: NodeKind::Value {
                 entry: nav.root_entry(),
@@ -134,6 +134,11 @@ impl TreeModel {
     /// Navigator dùng chung (cho search/reveal, CLI).
     pub fn navigator(&self) -> &Navigator {
         &self.nav
+    }
+
+    /// Navigator dạng `Arc` để dùng ở luồng nền (cache checkpoint dùng chung với cây).
+    pub fn shared_navigator(&self) -> Arc<Navigator> {
+        Arc::clone(&self.nav)
     }
 
     /// Số nút đã tạo (≈ RAM của cây).

@@ -1,8 +1,14 @@
 [package]
 name = "jv-gui"
+description = "GUI xem file JSON rất lớn (eframe/egui)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
 jv-core = { path = "../jv-core" }
+eframe.workspace = true
+rfd.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

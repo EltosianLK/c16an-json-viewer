@@ -86,6 +86,19 @@ pub fn human_size(bytes: u64) -> String {
     }
 }
 
+/// `12345678` → `12.345.678` (phân tách hàng nghìn kiểu Việt Nam).
+pub fn group_digits(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push('.');
+        }
+        out.push(ch);
+    }
+    out
+}
+
 fn slice(bytes: &[u8], span: Span) -> &[u8] {
     &bytes[span.start as usize..span.end as usize]
 }
@@ -287,6 +300,14 @@ mod tests {
             d.note.is_some(),
             "serde_json giới hạn độ sâu → hiển thị raw"
         );
+    }
+
+    #[test]
+    fn group_digits_cases() {
+        assert_eq!(group_digits(0), "0");
+        assert_eq!(group_digits(999), "999");
+        assert_eq!(group_digits(1000), "1.000");
+        assert_eq!(group_digits(12_345_678), "12.345.678");
     }
 
     #[test]
