@@ -147,3 +147,12 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
 55. **eframe dùng renderer wgpu** (mặc định của 0.38). Trên Linux cần `libxkbcommon-x11` lúc chạy và
     một driver Vulkan/GL (đã kiểm thử trong Xvfb với Mesa lavapipe). `preview::group_digits` chuyển
     vào core để GUI và CLI dùng chung (DRY).
+
+## M7
+
+56. **Không tối ưu thêm ở M7**: mọi tiêu chí hiệu năng mục 9 đã đạt với biên an toàn (index
+    525–679 MiB/s so với mục tiêu 500; mở 1 GB trong ~1,1 s so với mục tiêu 3 s). SIMD và index đa
+    luồng để dành cho phase 2 (YAGNI).
+57. **`rust-version = "1.95"`** khai báo ở workspace, theo yêu cầu tối thiểu của egui 0.38.
+58. **Ảnh chụp trong `docs/`** lấy từ GUI thật chạy trong Xvfb, mở file `mixed` 1 GiB. Bước
+    điều khiển dùng XTest: phím mũi tên, Ctrl+F, gõ chuỗi, Enter, F3.

@@ -4,6 +4,7 @@ description = "GUI xem file JSON rất lớn (eframe/egui)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 jv-core = { path = "../jv-core" }

@@ -4,6 +4,7 @@ description = "Lõi JSON viewer: mmap, quét byte, lập chỉ mục cấu trúc
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 memmap2.workspace = true
