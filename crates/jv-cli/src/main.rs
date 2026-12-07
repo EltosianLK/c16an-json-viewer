@@ -12,6 +12,7 @@ use std::time::Instant;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
+use jv_core::preview::human_size as human;
 use jv_core::{path, Config, FileSource, Navigator, StructuralIndex};
 
 use gen::{GenOptions, Shape};
@@ -169,18 +170,6 @@ fn cmd_gen(out: &Path, size_mb: u64, shape: Shape, depth: usize) -> anyhow::Resu
     Ok(())
 }
 
-/// `1536` → `1.50 KiB`.
-fn human(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
-    let mut v = bytes as f64;
-    let mut unit = 0;
-    while v >= 1024.0 && unit + 1 < UNITS.len() {
-        v /= 1024.0;
-        unit += 1;
-    }
-    format!("{v:.2} {}", UNITS[unit])
-}
-
 /// `12345678` → `12.345.678` (phân tách hàng nghìn kiểu Việt Nam).
 fn group(n: u64) -> String {
     let digits = n.to_string();
@@ -204,8 +193,5 @@ mod tests {
         assert_eq!(group(999), "999");
         assert_eq!(group(1000), "1.000");
         assert_eq!(group(12_345_678), "12.345.678");
-        assert_eq!(human(512), "512.00 B");
-        assert_eq!(human(1536), "1.50 KiB");
-        assert_eq!(human(3 * MIB), "3.00 MiB");
     }
 }

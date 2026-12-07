@@ -48,3 +48,22 @@ Mục tiêu spec ≥ 500 MB/s: **đạt** ở cả 6 cấu hình.
 
 Ước tính mảng 50 triệu phần tử: ~0,8 s cho lần bung đầu (mục tiêu M4 < 1 s) — sát ngưỡng, sẽ đo
 lại trong M4 với TreeModel; checkpoint được cache nên các lần sau tức thì.
+
+## M4 — TreeModel: bung mảng 50 triệu phần tử (release, trong bộ nhớ)
+
+`cargo test --release -p jv-core --test tree_perf -- --ignored --nocapture`
+Dữ liệu 490 MiB: 3/4 số, 1/4 object nhỏ `{"k":i}`; page = 1000.
+
+| Thao tác | Thời gian |
+|---|---:|
+| Index | 856 ms |
+| Bung gốc (50 nhóm `[0 … 999999]`…) | 0,01 ms |
+| Bung nhóm cấp 1 (1000 nhóm) | 0,06 ms |
+| **Bung trang cuối `[49999000 … 49999999]` lần đầu** (lập checkpoint 50 triệu con) | **646 ms** |
+| Thu gọn + bung lại | < 0,01 ms |
+| Bung trang khác (checkpoint đã cache) | 0,07 ms |
+| `visible_rows` (3.051 dòng) | 0,01 ms |
+
+Tiêu chí spec "bung mảng 50 triệu phần tử < 1 s lần đầu, tức thì các lần sau": **đạt**.
+Bung gốc và các cấp nhóm không cần checkpoint; chỉ lần đầu mở một trang lá (không phải trang
+đầu) mới phải duyệt toàn bộ container một lần.

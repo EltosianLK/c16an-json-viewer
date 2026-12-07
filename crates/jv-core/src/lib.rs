@@ -8,8 +8,10 @@ pub mod error;
 pub mod index;
 pub mod navigator;
 pub mod path;
+pub mod preview;
 pub mod scan;
 pub mod source;
+pub mod tree;
 
 pub use error::{JvError, Result};
 pub use index::{Container, ContainerKind, RootValue, Span, StructuralIndex};
@@ -17,6 +19,7 @@ pub use navigator::{ChildEntry, ChildIter, Navigator};
 pub use path::Segment;
 pub use scan::ValueKind;
 pub use source::{ByteSource, FileSource};
+pub use tree::{NodeId, NodeKind, RowKind, RowView, TreeModel};
 
 /// Hằng số cấu hình gom một chỗ (Convention over Configuration: mặc định hợp lý).
 #[derive(Debug, Clone, PartialEq, Eq)]

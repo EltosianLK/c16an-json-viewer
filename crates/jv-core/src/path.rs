@@ -54,7 +54,7 @@ fn is_identifier(k: &str) -> bool {
 /// Phân tích đường dẫn do [`format_path`] sinh ra (chấp nhận thêm `["k"]`).
 pub fn parse_path(path: &str) -> Result<Vec<Segment>> {
     let mut p = PathParser { s: path, pos: 0 };
-    p.expect('$', "đường dẫn phải bắt đầu bằng '$'")?;
+    p.consume('$', "đường dẫn phải bắt đầu bằng '$'")?;
     let mut segments = Vec::new();
     while let Some(c) = p.peek() {
         let seg = match c {
@@ -90,7 +90,7 @@ impl PathParser<'_> {
         }
     }
 
-    fn expect(&mut self, c: char, reason: &'static str) -> Result<()> {
+    fn consume(&mut self, c: char, reason: &'static str) -> Result<()> {
         if self.peek() != Some(c) {
             return Err(self.error(reason));
         }
@@ -128,7 +128,7 @@ impl PathParser<'_> {
                 Segment::Index(n)
             }
         };
-        self.expect(']', "thiếu ']'")?;
+        self.consume(']', "thiếu ']'")?;
         Ok(seg)
     }
 

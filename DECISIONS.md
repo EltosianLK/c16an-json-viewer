@@ -80,3 +80,32 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
 31. **Proptest so với chính văn bản đã serialize** (parse lại bằng serde_json) thay vì `Value` gốc,
     vì parser serde_json mặc định (không bật `float_roundtrip`) có thể lệch 1 ULP với số thực.
     Đã kiểm chứng test bắt lỗi bằng mutation (cài lỗi cố ý → proptest fail và thu gọn input).
+
+## M4
+
+32. **`TreeModel::new` nhận `Arc<dyn ByteSource>`** thay vì `Arc<FileSource>`: `Arc<FileSource>` vẫn
+    truyền thẳng được (tự ép kiểu), còn test dùng `Vec<u8>`. Có thêm `with_config` cho cấu hình đầy đủ.
+33. **`depth: u32`** thay vì `u16` như phác thảo: spec yêu cầu lồng ≥ 100.000 cấp, vượt giới hạn
+    65.535 của `u16`.
+34. **Mọi nút có `parent: Option<NodeId>`** (kể cả nút nhóm) thay cho `parent_value` trong
+    `NodeKind::Value`: dùng cho phím ← "nhảy về cha" và dựng path (bỏ qua nút nhóm).
+35. **`page` của cây tối thiểu 2 (`MIN_PAGE`)**: với `page = 1`, bước nhóm không bao giờ tăng
+    (1 × 1 = 1) → vòng lặp vô hạn. Giá trị nhỏ hơn được nâng lên. Navigator vẫn nhận `page ≥ 1`.
+36. **Số nhóm mỗi cấp ≤ `page`** đúng theo công thức spec (`step *= page` khi `len > step·page`):
+    30 phần tử với page 3 → `[0 … 26]`, `[27 … 29]` rồi chia tiếp khi bung.
+37. **Trang cuối của container kiểm tra dấu đóng**: index đếm con bằng dấu phẩy nên `[1 2]` có
+    `child_count = 1`; lấy đúng 1 con sẽ che mất lỗi. Khi dải chạm cuối container, cây đọc thêm một
+    bước — phải gặp dấu đóng, không thì báo `Syntax { offset }`.
+38. **Lỗi khi bung → nút giữ nguyên thu gọn, `children` vẫn `None`** (bung lại sẽ thử lại).
+39. **Nhãn nút**: gốc `$`; con của object → key đã decode; con của array → `[i]`; nhóm → `[a … b]`.
+    `path_of(nút nhóm)` = đường dẫn của container chứa nó. Thêm `segments_of()` để test/CLI dùng.
+40. **Preview chuỗi**: có dấu `"` hai đầu (phân biệt `"123"` với `123`); ký tự điều khiển hiển thị
+    dạng escape (`\n`, `\u{1}`) để luôn một dòng. Chỉ decode tiền tố ≤ `120 × 6 + 2` byte (escape
+    `\uXXXX` dài nhất 6 byte/ký tự), lùi về ranh giới UTF-8 và ranh giới escape trước khi decode.
+41. **Detail**: lỗi pretty-print (cú pháp sai, hoặc lồng quá giới hạn 128 cấp của serde_json) →
+    hiển thị raw + thông báo. Nhờ giới hạn này của serde_json, detail không thể tràn stack.
+42. **`human_size` chuyển vào `jv-core::preview`**, CLI dùng chung (DRY); đơn vị byte không có số lẻ
+    (`512 B`).
+43. **Phương thức nội bộ `PathParser::expect` đổi tên thành `consume`** để không nhầm với
+    `Option::expect` khi rà quy tắc "không `unwrap`/`expect`".
+44. **Test chia `tests/common/mod.rs`** (bộ sinh JSON ngẫu nhiên) cho 2 proptest (DRY).
