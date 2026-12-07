@@ -1,0 +1,8 @@
+[package]
+name = "jv-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+jv-core = { path = "../jv-core" }

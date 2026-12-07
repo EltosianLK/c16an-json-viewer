@@ -1,0 +1,40 @@
+//! `jv-core` — lõi của JSON viewer cho file rất lớn.
+//!
+//! Không phụ thuộc UI. Các module được bổ sung theo milestone trong spec.
+
+#![warn(missing_docs)]
+
+pub mod error;
+pub mod scan;
+pub mod source;
+
+pub use error::{JvError, Result};
+pub use scan::ValueKind;
+pub use source::FileSource;
+
+/// Hằng số cấu hình gom một chỗ (Convention over Configuration: mặc định hợp lý).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    /// Số phần tử tối đa mỗi trang / nhóm dải (`[0 … 999]`).
+    pub page: u64,
+    /// Số ký tự tối đa của chuỗi xem trước trên một dòng cây.
+    pub preview_chars: usize,
+    /// Giá trị ≤ ngưỡng này (byte) được pretty-print đầy đủ ở panel chi tiết.
+    pub detail_max_bytes: u64,
+    /// Số byte raw hiển thị khi giá trị vượt `detail_max_bytes`.
+    pub detail_raw_bytes: u64,
+    /// Chu kỳ (byte) gọi callback tiến độ / kiểm tra huỷ khi lập chỉ mục.
+    pub progress_interval: u64,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            page: 1000,
+            preview_chars: 120,
+            detail_max_bytes: 1 << 20,
+            detail_raw_bytes: 64 << 10,
+            progress_interval: 64 << 20,
+        }
+    }
+}
