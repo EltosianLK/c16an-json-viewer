@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo-c16an.png" alt="c16an" width="320"></p>
+
 # JSON Viewer cho file rất lớn (Rust)
 
 Ứng dụng desktop xem file JSON từ 1 GB đến 50 GB, kèm công cụ dòng lệnh. Thiết kế:

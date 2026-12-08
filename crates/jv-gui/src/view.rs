@@ -72,6 +72,7 @@ impl JvApp {
     fn toolbar(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         ui.horizontal(|ui| {
+            brand(ui);
             if ui.button("Mở file").on_hover_text("Ctrl+O").clicked() {
                 self.open_dialog(&ctx);
             }
@@ -304,4 +305,15 @@ fn kind_name(kind: ValueKind) -> &'static str {
         ValueKind::Bool => "bool",
         ValueKind::Null => "null",
     }
+}
+
+/// Logo chữ "c16an" (bản nền tối: "c16" trắng, "an" màu nhấn cam).
+fn brand(ui: &mut Ui) {
+    const ACCENT: egui::Color32 = egui::Color32::from_rgb(0xE8, 0x91, 0x2D);
+    let gap = ui.spacing().item_spacing.x;
+    ui.spacing_mut().item_spacing.x = 0.0;
+    ui.label(RichText::new("c16").strong().color(egui::Color32::WHITE));
+    ui.label(RichText::new("an").strong().color(ACCENT));
+    ui.spacing_mut().item_spacing.x = gap;
+    ui.separator();
 }

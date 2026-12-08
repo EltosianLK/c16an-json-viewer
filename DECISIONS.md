@@ -156,3 +156,11 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
 57. **`rust-version = "1.95"`** khai báo ở workspace, theo yêu cầu tối thiểu của egui 0.38.
 58. **Ảnh chụp trong `docs/`** lấy từ GUI thật chạy trong Xvfb, mở file `mixed` 1 GiB. Bước
     điều khiển dùng XTest: phím mũi tên, Ctrl+F, gõ chuỗi, Enter, F3.
+59. **Logo c16an** lấy từ artifact thiết kế "Logo c16an" của người dùng, gồm biểu tượng và chữ
+    "c16an", màu navy `#0E2A47` và cam `#E8912D`.
+    - `docs/logo.svg` là biểu tượng; `docs/logo-c16an.svg/.png` là bản đầy đủ có chữ, dùng ở đầu README.
+    - `crates/jv-gui/assets/icon.png` (256 px, render bằng Chromium) được nhúng bằng
+      `include_bytes!` làm icon cửa sổ. Nếu decode lỗi thì dùng icon mặc định, vì icon chỉ để trang
+      trí. Có test kiểm tra PNG decode được.
+    - Toolbar hiển thị chữ "c16an" theo bản nền tối của logo ("c16" trắng, "an" cam), vẽ bằng
+      `RichText` nên không cần thêm thư viện tải ảnh.
