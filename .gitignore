@@ -1,3 +1,4 @@
 target/
 *.big.json
 dist/
+JSON_Viewer_Rust_Spec.md

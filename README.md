@@ -157,9 +157,9 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 - **Key trùng trong object**: mỗi key hiển thị như một dòng riêng; lệnh `get` và JSONPath lấy key
   xuất hiện đầu tiên.
 - **Chỉ hỗ trợ UTF-8.** UTF-8 không hợp lệ trong chuỗi được hiển thị lossy (`�`), không gây lỗi.
-- Index chạy đơn luồng, không SIMD. Hướng tối ưu thêm (phase 2) có trong spec mục 11.
+- Index chạy đơn luồng, không SIMD. Hướng tối ưu thêm: quét SIMD và lập chỉ mục song song nhiều luồng.
 
-## Nghiệm thu (spec mục 9)
+## Tiêu chí nghiệm thu
 
 - [x] Mở file 1 GB thấy cây gốc trong < 3 s (đo được 1,05–1,23 s); UI không đơ vì index chạy ở luồng nền.
 - [x] Index ≥ 500 MB/s đơn luồng khi cache nóng (đo được 525–679 MiB/s).

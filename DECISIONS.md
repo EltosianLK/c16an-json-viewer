@@ -2,6 +2,8 @@
 
 Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
 
+> "spec" trong tài liệu này là bản yêu cầu thiết kế nội bộ (không công khai); số mục chỉ để tra cứu nội bộ.
+
 ## M1
 
 1. **`jv-gui`, `jv-cli` là stub không phụ thuộc** — YAGNI: chỉ thêm `eframe`/`rfd`/`clap`/`anyhow`
