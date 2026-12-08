@@ -9,7 +9,8 @@
 - **Cây lười**: chỉ duyệt con khi người dùng bung nút. Mảng/object lớn được chia thành **nhóm dải**
   `[0 … 999]` lồng nhiều cấp, nên bung mảng hàng chục triệu phần tử vẫn tức thì.
 - **Cuộn ảo hoá**: chỉ vẽ các dòng đang thấy.
-- **Tìm kiếm ở luồng nền**, tự bung tới đúng nút; copy đường dẫn JSONPath dùng được ngay với `jv-cli get`.
+- **Tìm kiếm ở luồng nền**, tự bung tới đúng nút; copy đường dẫn JSONPath dùng được ngay với lệnh `get`.
+- **Một file chạy duy nhất `c16an-json-viewer`** cho cả giao diện và dòng lệnh.
 
 ![Màn hình chào](docs/gui-man-hinh-chao.png)
 ![Điều hướng cây](docs/gui-dieu-huong.png)
@@ -21,8 +22,8 @@
 | Crate | Vai trò |
 |---|---|
 | `crates/jv-core` | Toàn bộ logic, không phụ thuộc GUI: `source` (mmap, BOM), `scan`, `index` (StructuralIndex), `navigator` (duyệt con + checkpoint), `tree` (TreeModel, nhóm dải, reveal), `path` (JSONPath), `preview`, `search`. |
-| `crates/jv-gui` | Lớp giao diện mỏng (eframe/egui): `job` (luồng nền), `document`, `app` (trạng thái), `command` (lệnh chung cho menu/phím tắt/nút), `theme` (màu c16an sáng/tối), `view` (bố cục, cây, chi tiết), `chrome` (menu, màn hình chào, bảng phím tắt). |
-| `crates/jv-cli` | Các lệnh `index`, `get`, `gen`. |
+| `crates/jv-gui` | Binary `c16an-json-viewer`: không có lệnh → giao diện; `index`/`get`/`gen` → chế độ dòng lệnh. Lớp giao diện mỏng (eframe/egui): `job` (luồng nền), `document`, `app` (trạng thái), `command` (lệnh chung cho menu/phím tắt/nút), `theme` (màu c16an sáng/tối), `view` (bố cục, cây, chi tiết), `chrome` (menu, màn hình chào, bảng phím tắt). |
+| `crates/jv-cli` | Thư viện các lệnh `index`, `get`, `gen` (dùng chung) và binary `jv-cli` riêng cho dev/script. |
 
 Các quyết định thiết kế ghi trong [`DECISIONS.md`](DECISIONS.md); số đo hiệu năng ghi trong
 [`BENCHMARK.md`](BENCHMARK.md).
@@ -33,7 +34,8 @@ Yêu cầu: Rust ≥ 1.95 (bản tối thiểu mà egui 0.38 cần; đã kiểm 
 
 ```bash
 cargo build --release
-# binary: target/release/jv-gui, target/release/jv-cli
+# binary chính: target/release/c16an-json-viewer (giao diện + dòng lệnh)
+# kèm target/release/jv-cli (chỉ dòng lệnh)
 ```
 
 **Windows:** build trực tiếp bằng `cargo build --release` trên Windows, hoặc build chéo từ Linux:
@@ -43,7 +45,9 @@ rustup target add x86_64-pc-windows-gnu && sudo apt install gcc-mingw-w64-x86-64
 cargo build --release --target x86_64-pc-windows-gnu
 ```
 
-File `.exe` chỉ cần các DLL có sẵn của Windows 10/11; GUI dùng DirectX 12 hoặc Vulkan.
+File `c16an-json-viewer.exe` chỉ cần các DLL có sẵn của Windows 10/11; GUI dùng DirectX 12 hoặc
+Vulkan. Đây là ứng dụng console để chế độ dòng lệnh in kết quả, chuyển hướng `>` và trả mã thoát
+đúng. Khi nhấp đúp mở giao diện, cửa sổ console Windows tự tạo được đóng ngay (có thể chớp rất nhanh).
 
 **Linux:** GUI dùng renderer wgpu nên lúc chạy cần `libxkbcommon-x11` và driver Vulkan hoặc OpenGL.
 Ví dụ trên Debian/Ubuntu: `sudo apt install libxkbcommon-x11-0 mesa-vulkan-drivers`.
@@ -62,7 +66,7 @@ cargo test --release -- --ignored --nocapture   # test nặng: file sparse > 4 G
 ## Dùng GUI
 
 ```bash
-jv-gui [file.json]
+c16an-json-viewer [file.json]
 ```
 
 Có thể mở file bằng nút **Mở file…** trên màn hình chào, menu **Tệp → Mở file…**, `Ctrl+O`, hoặc
@@ -96,22 +100,26 @@ Panel bên phải hiển thị đường dẫn, kiểu và kích thước của 
 pretty-print; giá trị lớn hơn chỉ hiện 64 KB raw đầu tiên. Nút **Copy giá trị** copy giá trị raw, tối
 đa 16 MB.
 
-## Dùng CLI
+## Dùng dòng lệnh
+
+Cùng file `c16an-json-viewer`, thêm lệnh ở tham số đầu tiên. Binary `jv-cli` nhận đúng các lệnh
+này.
 
 ```bash
 # Sinh dữ liệu test: wide = mảng rất rộng; deep = lồng sâu; mixed = trộn,
 # có chuỗi 100 MB, chuỗi lồng 100.000 cấp và tiếng Việt
-jv-cli gen data.json --size-mb 1024 --shape mixed
+c16an-json-viewer gen data.json --size-mb 1024 --shape mixed
 
 # Lập chỉ mục và in thống kê: kích thước, số container, thời gian, MB/s, RAM index
-jv-cli index data.json
+c16an-json-viewer index data.json
 
 # In giá trị raw theo JSONPath (dán được đường dẫn copy từ GUI)
-jv-cli get data.json '$.data[60000006].k'
-jv-cli get data.json "\$.meta['ghi_chú']"
+c16an-json-viewer get data.json '$.data[60000006].k'
+c16an-json-viewer get data.json "\$.meta['ghi_chú']"
 ```
 
-Khi có lỗi, `jv-cli` in một dòng thông báo kèm offset (nếu có) và trả mã thoát khác 0.
+Khi có lỗi, chương trình in một dòng thông báo kèm offset (nếu có) và trả mã thoát khác 0. Muốn mở
+giao diện với một file tên trùng tên lệnh (ví dụ file tên `get`), ghi kèm thư mục: `./get`.
 
 Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']` (escape `\'` và `\\`),
 `[chỉ số]`. GUI luôn sinh đường dẫn ở dạng `$.a['x y'][3]`.
@@ -141,7 +149,7 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
   checkpoint, mất khoảng 0,6–0,9 s cho 50–70 triệu phần tử. Kết quả được cache nên các lần sau tức thì.
 - **Tìm kiếm là so khớp byte thô, phân biệt hoa thường**, áp dụng trên cả key lẫn value. Tìm theo
   dạng đã escape trong file, ví dụ `\"` hay `é`, không theo chuỗi đã decode.
-- **Key trùng trong object**: mỗi key hiển thị như một dòng riêng; `jv-cli get` và JSONPath lấy key
+- **Key trùng trong object**: mỗi key hiển thị như một dòng riêng; lệnh `get` và JSONPath lấy key
   xuất hiện đầu tiên.
 - **Chỉ hỗ trợ UTF-8.** UTF-8 không hợp lệ trong chuỗi được hiển thị lossy (`�`), không gây lỗi.
 - Index chạy đơn luồng, không SIMD. Hướng tối ưu thêm (phase 2) có trong spec mục 11.
@@ -153,6 +161,6 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 - [x] Bung mảng 50 triệu phần tử < 1 s lần đầu (646 ms), tức thì các lần sau.
 - [x] Cuộn mượt khi có > 1 triệu dòng hiển thị (test `million_visible_rows_render_only_viewport`).
 - [x] Tìm kiếm tìm ra và tự bung tới đúng nút (test headless và kiểm tra trên GUI thật với file 1 GB).
-- [x] Copy path cho ra JSONPath dùng được với `jv-cli get` (test `get_roundtrip` chạy với mọi nút).
+- [x] Copy path cho ra JSONPath dùng được với lệnh `get` (test `get_roundtrip` chạy với mọi nút).
 - [x] Toàn bộ case mục 6 có test và pass; proptest Navigator ↔ serde_json chạy 1.000 case.
 - [x] Clippy và fmt sạch; README có hướng dẫn build, cách dùng và giới hạn đã biết.

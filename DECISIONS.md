@@ -186,3 +186,13 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     bằng Chromium) và `c16an-256.png` (icon cửa sổ và logo màn hình chào). `build.rs` của jv-gui
     và jv-cli dùng chung `icon/windows_icon.rs` để nhúng `.ico` khi build cho Windows (crate
     `winresource`); target khác thì không làm gì.
+67. **Gộp CLI và GUI thành một file `c16an-json-viewer`**: `jv-cli` tách thành thư viện
+    (`jv_cli::run`, `is_cli_invocation`) cộng một binary mỏng. Binary của crate `jv-gui` đổi tên
+    thành `c16an-json-viewer`: nếu tham số đầu là `index`/`get`/`gen`/`help`/`--help`/`--version`
+    thì chạy CLI, còn lại mở giao diện (tham số là file cần mở).
+68. **Windows: ứng dụng console, không dùng `windows_subsystem = "windows"`** (thay cho cách cũ chỉ
+    ẩn console). Lý do: ở chế độ GUI subsystem, `cmd` không chờ chương trình, mất mã thoát, và
+    `get … > out.json` không tin cậy. Khi mở giao diện, nếu console chỉ thuộc tiến trình này (mở bằng
+    nhấp đúp) thì gọi `FreeConsole` để đóng cửa sổ đen. Hai lời gọi WinAPI (`unsafe`, có
+    `// SAFETY:`) nằm riêng trong `jv-gui/src/console.rs`; quy tắc "unsafe chỉ ở source.rs" áp dụng
+    cho jv-core.

@@ -1,15 +1,23 @@
 [package]
 name = "jv-gui"
-description = "GUI xem file JSON rất lớn (eframe/egui)"
+description = "c16an JSON Viewer: giao diện xem file JSON rất lớn (eframe/egui) + chế độ dòng lệnh"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[[bin]]
+name = "c16an-json-viewer"
+path = "src/main.rs"
+
 [dependencies]
 jv-core = { path = "../jv-core" }
+jv-cli = { path = "../jv-cli" }
 eframe.workspace = true
 rfd.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
 [dev-dependencies]
 tempfile.workspace = true
