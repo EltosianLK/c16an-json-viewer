@@ -109,6 +109,9 @@ Thanh menu:
 
 Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm xám.
 
+Giao diện dùng phông **Roboto**, dữ liệu JSON dùng **Roboto Mono**. Cả hai được nhúng sẵn trong
+chương trình (không phụ thuộc phông cài trên máy) và hiển thị đủ dấu tiếng Việt.
+
 Panel bên phải hiển thị đường dẫn, kiểu và kích thước của nút đang chọn. Giá trị ≤ 1 MB được
 pretty-print, giữ nguyên thứ tự khoá và cách viết số/chuỗi gốc; giá trị lớn hơn chỉ hiện 64 KB raw
 đầu tiên. Nút **Copy giá trị** copy giá trị raw, tối
@@ -284,3 +287,6 @@ Nếu c16an JSON Viewer giúp ích cho bạn, mời tác giả một ly cafe ☕
 ## Giấy phép
 
 MIT — xem [`LICENSE`](LICENSE).
+
+Phông chữ nhúng trong ứng dụng: Roboto và Roboto Mono (© The Roboto Project Authors), giấy phép
+SIL Open Font License 1.1 — xem [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt).

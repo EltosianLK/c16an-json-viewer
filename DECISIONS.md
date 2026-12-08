@@ -260,3 +260,10 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
 85. **Lưu dùng chung job công cụ (`Task::Save`) và `output::write_atomically`**; BOM UTF-8 của file gốc
     được ghi lại. Đóng cửa sổ / mở file khác khi còn thay đổi chưa lưu → hỏi Lưu / Không lưu / Huỷ (chặn
     đóng bằng `ViewportCommand::CancelClose`). Nén `.zip` nén file trên đĩa nên yêu cầu lưu trước.
+86. **Nhúng phông Roboto / Roboto Mono thay phông mặc định của egui** (Ubuntu Light / Hack hiển thị
+    dấu tiếng Việt kém). Không dùng Arial: phông có bản quyền của Microsoft, không được phân phối kèm
+    repo công khai; đọc Arial từ `C:\Windows\Fonts` thì chỉ chạy trên Windows và giao diện khác nhau
+    giữa các máy. Không dùng Montserrat: phông tiêu đề, chữ rộng, đọc dữ liệu dày kém. Roboto và
+    Roboto Mono (SIL OFL 1.1) được tách bản tĩnh Regular từ bản variable bằng `fontTools` (157 KB +
+    88 KB), có đủ ký tự tiếng Việt và `₫` (test khẳng định không cần phông dự phòng); phông mặc định
+    của egui giữ phía sau để vẽ biểu tượng/emoji.

@@ -1,7 +1,11 @@
 //! Bảng màu và giao diện egui (tối / sáng) theo nhận diện c16an:
 //! nền trung tính tương phản cao, viền 1px, màu nhấn cam `#E8912D` cho chọn/focus.
 
-use eframe::egui::{self, Color32, CornerRadius, Stroke, Theme, Visuals};
+use std::sync::Arc;
+
+use eframe::egui::{
+    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Theme, Visuals,
+};
 
 /// Cam c16an — màu nhấn (chọn dòng, focus, chữ "an" của logo).
 pub const ACCENT: Color32 = Color32::from_rgb(0xE8, 0x91, 0x2D);
@@ -9,6 +13,26 @@ pub const ACCENT: Color32 = Color32::from_rgb(0xE8, 0x91, 0x2D);
 pub const NAVY: Color32 = Color32::from_rgb(0x0E, 0x2A, 0x47);
 /// Biểu tượng logo c16an (PNG 256×256 trong thư mục `icon/`): icon cửa sổ + màn hình chào.
 pub const LOGO_PNG: &[u8] = include_bytes!("../../../icon/c16an-256.png");
+
+/// Phông chữ giao diện: Roboto (đủ dấu tiếng Việt, SIL OFL 1.1 — `assets/fonts/OFL.txt`).
+const ROBOTO: &[u8] = include_bytes!("../../../assets/fonts/Roboto-Regular.ttf");
+/// Phông chữ đơn cách cho dữ liệu JSON: Roboto Mono (SIL OFL 1.1).
+const ROBOTO_MONO: &[u8] = include_bytes!("../../../assets/fonts/RobotoMono-Regular.ttf");
+
+/// Roboto / Roboto Mono đứng đầu; phông mặc định của egui giữ lại phía sau để vẽ ký tự
+/// Roboto không có (biểu tượng, emoji).
+fn fonts() -> FontDefinitions {
+    let mut f = FontDefinitions::default();
+    for (name, family, bytes) in [
+        ("Roboto", FontFamily::Proportional, ROBOTO),
+        ("Roboto Mono", FontFamily::Monospace, ROBOTO_MONO),
+    ] {
+        f.font_data
+            .insert(name.into(), Arc::new(FontData::from_static(bytes)));
+        f.families.entry(family).or_default().insert(0, name.into());
+    }
+    f
+}
 
 /// Nạp logo thành texture. `None` nếu PNG hỏng (logo chỉ để trang trí).
 pub fn load_logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
@@ -77,6 +101,7 @@ impl Palette {
 
 /// Cài giao diện tối và sáng cho `ctx` (gọi một lần khi khởi động).
 pub fn install(ctx: &egui::Context) {
+    ctx.set_fonts(fonts());
     ctx.set_visuals_of(Theme::Dark, visuals(Visuals::dark()));
     ctx.set_visuals_of(Theme::Light, visuals(Visuals::light()));
     ctx.all_styles_mut(|s| {
@@ -118,6 +143,27 @@ fn visuals(mut v: Visuals) -> Visuals {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn roboto_draws_vietnamese_without_fallback() {
+        // Chỉ giữ Roboto trong mỗi họ phông: có đủ glyph nghĩa là không cần phông dự phòng.
+        let mut only = fonts();
+        for list in only.families.values_mut() {
+            list.truncate(1);
+            assert!(list[0].starts_with("Roboto"));
+        }
+        let ctx = egui::Context::default();
+        ctx.set_fonts(only);
+        let mut out = ctx.run_ui(egui::RawInput::default(), |_| {});
+        out.textures_delta.clear();
+        let text = "Nguyễn Thị Hương — dư nợ 1.200.000 ₫, nhóm nợ 5, Đắk Lắk, Ưu tiên";
+        let ok = ctx.fonts_mut(|fonts| {
+            [FontFamily::Proportional, FontFamily::Monospace]
+                .into_iter()
+                .all(|family| fonts.has_glyphs(&egui::FontId::new(14.0, family), text))
+        });
+        assert!(ok);
+    }
 
     #[test]
     fn embedded_logo_decodes() {
