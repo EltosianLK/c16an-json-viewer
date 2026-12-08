@@ -1,4 +1,4 @@
-//! `jv-gui` — xem file JSON rất lớn. Dùng: `jv-gui [file.json]`.
+//! `jv-gui` (c16an JSON Viewer) — xem file JSON rất lớn. Dùng: `jv-gui [file.json]`.
 
 mod app;
 mod document;
@@ -24,7 +24,7 @@ const ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");
 fn main() -> eframe::Result {
     let initial = std::env::args_os().nth(1).map(Into::into);
     let mut viewport = eframe::egui::ViewportBuilder::default()
-        .with_title("JSON Viewer")
+        .with_title(app::APP_NAME)
         .with_inner_size([1200.0, 760.0])
         .with_drag_and_drop(true);
     // Icon chỉ là trang trí: PNG nhúng sẵn hỏng thì vẫn chạy với icon mặc định.

@@ -7,7 +7,7 @@ use eframe::egui::{
 use jv_core::preview::{group_digits, human_size};
 use jv_core::{NodeId, RowKind, TreeModel, ValueKind};
 
-use crate::app::{file_name, JvApp};
+use crate::app::{file_name, JvApp, APP_NAME};
 use crate::job::Job;
 
 /// Độ thụt mỗi cấp (px).
@@ -60,8 +60,8 @@ impl JvApp {
 
     fn update_title(&mut self, ctx: &egui::Context) {
         let title = self.doc.as_ref().map_or_else(
-            || "JSON Viewer".to_string(),
-            |d| format!("{} — JSON Viewer", file_name(d.path())),
+            || APP_NAME.to_string(),
+            |d| format!("{} — {APP_NAME}", file_name(d.path())),
         );
         if title != self.title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));

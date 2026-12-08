@@ -12,6 +12,9 @@ use jv_core::{Config, FileSource, JvError, StructuralIndex};
 use crate::document::Document;
 use crate::job::Job;
 
+/// Tên ứng dụng (tiêu đề cửa sổ).
+pub const APP_NAME: &str = "c16an JSON Viewer";
+
 /// Giá trị lớn hơn ngưỡng này không được copy vào clipboard.
 pub const MAX_COPY_BYTES: usize = 16 << 20;
 

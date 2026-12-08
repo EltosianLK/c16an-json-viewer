@@ -165,6 +165,11 @@ fn open_file_in_background_then_errors_show_offset() {
     let doc = h.app.doc.as_ref().expect("đã mở");
     assert_eq!(doc.container_count(), 2);
     assert!(h.app.title.contains(".json"), "{}", h.app.title);
+    assert!(
+        h.app.title.ends_with("— c16an JSON Viewer"),
+        "{}",
+        h.app.title
+    );
 
     let bad = temp_json(br#"{"a":[1,2}"#);
     h.app.open(bad.path().to_path_buf(), || {});
