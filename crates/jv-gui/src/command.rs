@@ -4,6 +4,7 @@ use eframe::egui::{self, gui_zoom, Theme, ViewportCommand};
 use jv_core::format::Style;
 
 use crate::app::{JvApp, DONATE_URL};
+use crate::tools::Task;
 
 /// Một lệnh có thể gọi từ menu, phím tắt hoặc nút.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +23,8 @@ pub enum Command {
     Check,
     /// Xuất file đang mở ở dạng thu gọn / định dạng đẹp.
     Export(Style),
+    /// Nén file đang mở thành `.zip` cạnh file gốc.
+    Zip,
     /// Thu gọn toàn bộ cây về gốc.
     CollapseAll,
     /// Đổi giao diện sáng / tối.
@@ -48,7 +51,9 @@ impl Command {
             Command::Find | Command::CopyPath | Command::CopyValue | Command::CollapseAll => {
                 app.doc.is_some()
             }
-            Command::Check | Command::Export(_) => app.doc.is_some() && app.tool.is_none(),
+            Command::Check | Command::Export(_) | Command::Zip => {
+                app.doc.is_some() && app.tool.is_none()
+            }
             _ => true,
         }
     }
@@ -71,9 +76,10 @@ impl JvApp {
             Command::CopyValue => self.copy_value(ctx),
             Command::Check => {
                 let repaint = ctx.clone();
-                self.start_tool(None, move || repaint.request_repaint());
+                self.start_tool(Task::Check, move || repaint.request_repaint());
             }
             Command::Export(style) => self.export_dialog(style, ctx),
+            Command::Zip => self.zip_current(ctx),
             Command::CollapseAll => {
                 if let Some(doc) = self.doc.as_mut() {
                     doc.collapse_all();

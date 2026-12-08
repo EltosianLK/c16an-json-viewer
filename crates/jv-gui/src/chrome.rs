@@ -92,6 +92,8 @@ impl JvApp {
                 );
             }
         });
+        ui.separator();
+        self.item(ui, Command::Zip, "Nén thành file .zip", "", picked);
     }
 
     /// Một mục menu: ghi lệnh vào `picked` khi được bấm.

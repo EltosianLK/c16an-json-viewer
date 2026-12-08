@@ -4,11 +4,13 @@
 
 #![warn(missing_docs)]
 
+pub mod archive;
 pub mod error;
 pub mod format;
 pub mod index;
 pub mod location;
 pub mod navigator;
+pub mod output;
 pub mod path;
 pub mod preview;
 mod progress;

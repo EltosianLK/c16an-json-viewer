@@ -220,3 +220,20 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
 75. **Panel chi tiết dùng bộ định dạng mới thay cho `serde_json::to_string_pretty`**: bản cũ sắp xếp
     lại khoá theo bảng chữ cái (hiển thị sai so với file) và đổi cách viết số. Kết quả giới hạn 4 lần
     kích thước giá trị gốc; vượt (lồng quá sâu) thì hiện raw.
+76. **Nén `.zip` Deflate mức 9, không dùng định dạng nén mạnh hơn (LZMA, Zstandard)**: "tối ưu dung
+    lượng" nhưng file phải mở được ngay bằng Windows Explorer ở máy người nhận (TCTD, đồng nghiệp)
+    mà không cài thêm phần mềm; Explorer chỉ đọc chắc chắn Deflate.
+77. **Nén song song kiểu `pigz`, tự viết vùng chứa ZIP (không dùng crate `zip` để ghi)**: Deflate một
+    luồng chỉ ~40 MiB/s (1 GiB mất ~25 s). Cắt khối 1 MiB, mỗi khối dùng 32 KiB cuối khối trước làm
+    từ điển và kết thúc bằng sync flush nên các khối nối thành một luồng Deflate hợp lệ, tỉ lệ nén gần
+    như một luồng (test khẳng định chênh < 1%). CRC-32 từng khối ghép bằng `crc32fast::combine`. Crate
+    `zip` không nhận luồng nén sẵn, nên phần vùng chứa (local header, central directory, Zip64,
+    cờ UTF-8, giờ DOS + Extended Timestamp) được viết tay (~150 dòng) và kiểm chứng bằng crate `zip`
+    (dev-dependency), `unzip -t` và `zipfile` của Python. `flate2` dùng backend `zlib-rs` (Rust thuần,
+    có `set_dictionary`, không cần trình biên dịch C).
+78. **Zip64 từ 0xF000_0000 byte**, không đợi đúng 4 GiB: dữ liệu khó nén có thể phình nhẹ; quyết định
+    trước khi nén để phần đầu có độ dài cố định và ghi lại tại chỗ (seek) sau khi biết CRC/kích thước,
+    không cần data descriptor.
+79. **Nén nguyên file gốc (`raw_bytes`, kể cả BOM), không yêu cầu JSON hợp lệ**: nén là thao tác trên
+    file, không phải trên dữ liệu JSON. Tên mục lấy từ tên file, giờ sửa đổi lấy từ file gốc. Ghi qua
+    `output::write_atomically` (tách từ `format`, dùng chung) nên huỷ/lỗi không để lại file dở dang.

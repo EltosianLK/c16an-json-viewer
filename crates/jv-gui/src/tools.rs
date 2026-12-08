@@ -1,4 +1,5 @@
-//! Công cụ trên file đang mở: kiểm tra cấu trúc JSON, xuất bản thu gọn / định dạng đẹp.
+//! Công cụ trên file đang mở: kiểm tra cấu trúc JSON, xuất bản thu gọn / định dạng đẹp,
+//! nén thành `.zip`.
 //!
 //! Chạy ở luồng nền ([`Job`]); lỗi được định vị (dòng, cột, đoạn trích) ngay ở luồng nền
 //! và hiện trong cửa sổ "Lỗi cấu trúc JSON", cây tự nhảy tới nút chứa lỗi.
@@ -6,6 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use eframe::egui::{self, Frame, Key, RichText, Window};
+use jv_core::archive::{self, ZipSummary};
 use jv_core::format::{self, Style, Summary};
 use jv_core::location::Diagnostic;
 use jv_core::preview::{group_digits, human_size};
@@ -21,6 +23,36 @@ pub enum Outcome {
     Valid(Summary),
     /// JSON sai, đã định vị lỗi.
     Invalid(Diagnostic),
+    /// Đã nén thành file `.zip`.
+    Zipped(ZipSummary),
+}
+
+/// Việc công cụ cần làm.
+#[derive(Debug, Clone)]
+pub enum Task {
+    /// Kiểm tra cấu trúc.
+    Check,
+    /// Xuất ra file theo kiểu định dạng.
+    Export(PathBuf, Style),
+    /// Nén file đang mở thành `.zip`.
+    Zip(PathBuf),
+}
+
+impl Task {
+    fn out(&self) -> Option<PathBuf> {
+        match self {
+            Task::Check => None,
+            Task::Export(path, _) | Task::Zip(path) => Some(path.clone()),
+        }
+    }
+
+    fn label(&self) -> String {
+        match self {
+            Task::Check => "Đang kiểm tra cấu trúc JSON".to_string(),
+            Task::Export(path, _) => format!("Đang xuất {}", file_name(path)),
+            Task::Zip(path) => format!("Đang nén thành {}", file_name(path)),
+        }
+    }
 }
 
 /// Job công cụ đang chạy; `out` là file đích nếu là xuất.
@@ -43,25 +75,22 @@ pub struct ErrorReport {
 }
 
 impl JvApp {
-    /// Chạy kiểm tra (`out = None`) hoặc xuất ra `out` theo kiểu đã chọn, ở luồng nền.
-    pub fn start_tool(
-        &mut self,
-        out: Option<(PathBuf, Style)>,
-        notify: impl Fn() + Send + 'static,
-    ) {
+    /// Chạy `task` trên file đang mở ở luồng nền.
+    pub fn start_tool(&mut self, task: Task, notify: impl Fn() + Send + 'static) {
         let Some(doc) = &self.doc else { return };
         let nav = doc.tree().shared_navigator();
-        let label = match &out {
-            None => "Đang kiểm tra cấu trúc JSON".to_string(),
-            Some((path, _)) => format!("Đang xuất {}", file_name(path)),
-        };
-        let target = out.clone();
-        let job = Job::spawn(label, doc.len(), notify, move |progress, cancel| {
+        let input = doc.path().to_path_buf();
+        let out = task.out();
+        let job = Job::spawn(task.label(), doc.len(), notify, move |progress, cancel| {
             let bytes = nav.bytes();
-            let result = match &target {
-                None => format::validate(bytes, progress, cancel),
-                Some((path, style)) => {
+            let result = match &task {
+                Task::Check => format::validate(bytes, progress, cancel),
+                Task::Export(path, style) => {
                     format::format_to_file(bytes, *style, path, progress, cancel)
+                }
+                Task::Zip(path) => {
+                    // Nén nguyên file gốc (kể cả BOM), không cần JSON hợp lệ.
+                    return archive::zip_file(&input, path, progress, cancel).map(Outcome::Zipped);
                 }
             };
             match result {
@@ -75,10 +104,7 @@ impl JvApp {
                 }
             }
         });
-        self.tool = Some(ToolJob {
-            job,
-            out: out.map(|(path, _)| path),
-        });
+        self.tool = Some(ToolJob { job, out });
     }
 
     /// Hộp thoại chọn nơi lưu rồi xuất file đang mở theo `style`.
@@ -94,12 +120,23 @@ impl JvApp {
         let Some(out) = dialog.save_file() else {
             return;
         };
-        if let Err(e) = format::ensure_distinct(&input, &out) {
+        if let Err(e) = jv_core::output::ensure_distinct(&input, &out) {
             self.set_status(&format!("Lỗi: {e}"), true);
             return;
         }
         let ctx = ctx.clone();
-        self.start_tool(Some((out, style)), move || ctx.request_repaint());
+        self.start_tool(Task::Export(out, style), move || ctx.request_repaint());
+    }
+
+    /// Nén file đang mở thành `<tên>.zip` cạnh file gốc; hỏi trước khi ghi đè.
+    pub fn zip_current(&mut self, ctx: &egui::Context) {
+        let Some(doc) = &self.doc else { return };
+        let out = archive::zip_path(doc.path());
+        if out.exists() && !confirm_overwrite(&out) {
+            return;
+        }
+        let ctx = ctx.clone();
+        self.start_tool(Task::Zip(out), move || ctx.request_repaint());
     }
 
     /// Nhận kết quả job công cụ (gọi từ `poll_jobs`).
@@ -123,6 +160,16 @@ impl JvApp {
                         human_size(std::fs::metadata(&path).map_or(0, |m| m.len()))
                     ),
                 };
+                self.set_status(&msg, false);
+            }
+            Ok(Outcome::Zipped(s)) => {
+                let ratio = s.archive as f64 * 100.0 / s.uncompressed.max(1) as f64;
+                let name = out.as_deref().map_or_else(String::new, file_name);
+                let msg = format!(
+                    "Đã nén thành {name}: {} → {} ({ratio:.1}%) trong {secs:.2} s",
+                    human_size(s.uncompressed),
+                    human_size(s.archive)
+                );
                 self.set_status(&msg, false);
             }
             Ok(Outcome::Invalid(diag)) => self.show_error(diag, true),
@@ -205,6 +252,17 @@ impl JvApp {
             self.report = None;
         }
     }
+}
+
+/// Hộp thoại hỏi có ghi đè file `.zip` đã có không.
+fn confirm_overwrite(out: &Path) -> bool {
+    let answer = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("File .zip đã tồn tại")
+        .set_description(format!("{} đã có. Ghi đè?", out.display()))
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show();
+    answer == rfd::MessageDialogResult::Yes
 }
 
 /// Tên gợi ý khi lưu: `du-lieu.min.json` / `du-lieu.pretty.json`.

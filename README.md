@@ -99,7 +99,7 @@ Thanh menu:
 - **Sửa**: Tìm…, Tìm tiếp, Copy đường dẫn, Copy giá trị.
 - **Xem**: Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
 - **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
-  (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab.
+  (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Nén thành file .zip.
 - **Trợ giúp**: bảng phím tắt, mời tác giả ly cafe (mở trang MoMo).
 
 Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm xám.
@@ -125,6 +125,19 @@ Lỗi hay gặp có gợi ý riêng: dấu phẩy thừa, khoá không có ngo�
 `<tên>.part` rồi mới đổi tên khi xong, nên nếu JSON sai, bị huỷ hay đầy đĩa thì không để lại file dở
 dang. Không cho ghi đè lên chính file đang mở.
 
+### Nén thành file .zip
+
+**Công cụ → Nén thành file .zip** nén file đang mở thành file `.zip` nằm cạnh file gốc, cùng tên
+nhưng đổi đuôi: `Dư nợ T12.json` → `Dư nợ T12.zip` (file đuôi khác thì thêm `.zip`: `a.txt` →
+`a.txt.zip`). Nếu file `.zip` đã có, chương trình hỏi trước khi ghi đè.
+
+- Bên trong là đúng file gốc: tên file giữ nguyên (kể cả tiếng Việt có dấu), từng byte giữ nguyên
+  (kể cả BOM), thời gian sửa đổi giữ nguyên. File JSON sai cấu trúc vẫn nén được.
+- Nén Deflate mức tối đa (9), chuẩn ZIP thông dụng: giải nén được bằng Windows Explorer, 7-Zip,
+  WinRAR, `unzip`. File từ 4 GB trở lên tự dùng Zip64.
+- Nén song song trên mọi nhân CPU: file JSON 1 GiB còn ~137 MiB (13%) trong ~5 s, nhanh hơn `zip -9`
+  khoảng 4 lần với dung lượng chỉ lớn hơn ~2%.
+
 ## Dùng dòng lệnh
 
 Cùng file `c16an-json-viewer`, thêm lệnh ở tham số đầu tiên. Binary `jv-cli` nhận đúng các lệnh
@@ -146,6 +159,10 @@ c16an-json-viewer compact data.json -o data.min.json
 c16an-json-viewer pretty data.json -o data.pretty.json            # thụt lề 2 dấu cách
 c16an-json-viewer pretty data.json --indent 4 > data.pretty.json
 c16an-json-viewer pretty data.json --tab -o data.pretty.json
+
+# Nén thành .zip cạnh file gốc (data.json → data.zip), giữ tên file; -o để chọn nơi lưu khác
+c16an-json-viewer zip data.json
+c16an-json-viewer zip data.json -o D:\gui-di\data.zip
 
 # In giá trị raw theo JSONPath (dán được đường dẫn copy từ GUI)
 c16an-json-viewer get data.json '$.data[60000006].k'
@@ -178,6 +195,7 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 | Một frame khi có > 1 triệu dòng hiển thị | ~8 ms (bản debug) |
 | Kiểm tra cấu trúc chặt chẽ (`check`), 1 GiB | 2,8–3,4 s (300–380 MiB/s) |
 | Thu gọn 1 GiB / định dạng đẹp 256 MiB | 4,1 s / 1,2–1,4 s |
+| Nén `.zip` 1 GiB (Deflate 9, 4 nhân) | 5,3 s, còn 13,4% |
 
 ## Giới hạn đã biết
 

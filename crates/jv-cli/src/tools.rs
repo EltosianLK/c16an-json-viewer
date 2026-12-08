@@ -1,10 +1,12 @@
-//! Lệnh `check` (kiểm tra cấu trúc), `compact` (thu gọn) và `pretty` (định dạng đẹp).
+//! Lệnh `check` (kiểm tra cấu trúc), `compact` (thu gọn), `pretty` (định dạng đẹp)
+//! và `zip` (nén).
 
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use anyhow::anyhow;
+use jv_core::archive::{self, ZipSummary};
 use jv_core::format::{self, Indent, Style, Summary};
 use jv_core::location::Diagnostic;
 use jv_core::preview::{group_digits as group, human_size as human};
@@ -68,7 +70,7 @@ pub(crate) fn cmd_format(file: &Path, out: Option<&Path>, style: Style) -> anyho
         w.flush()?;
         return Ok(());
     };
-    format::ensure_distinct(file, out)?;
+    jv_core::output::ensure_distinct(file, out)?;
     let (result, secs) = with_progress("Đang ghi", src.len(), |p| {
         format::format_to_file(src.bytes(), style, out, p, &cancel)
     });
@@ -81,6 +83,36 @@ pub(crate) fn cmd_format(file: &Path, out: Option<&Path>, style: Style) -> anyho
         describe(src.len(), &summary, secs)
     );
     Ok(())
+}
+
+/// `zip`: nén file thành `.zip` (mặc định cạnh file gốc).
+pub(crate) fn cmd_zip(file: &Path, out: Option<&Path>) -> anyhow::Result<()> {
+    let out = out.map_or_else(|| archive::zip_path(file), Path::to_path_buf);
+    let len = std::fs::metadata(file).map_or(0, |m| m.len());
+    let cancel = AtomicBool::new(false);
+    let (result, secs) = with_progress("Đang nén", len, |p| {
+        archive::zip_file(file, &out, p, &cancel)
+    });
+    println!("Đã nén {} · {}", out.display(), zip_line(&result?, secs));
+    Ok(())
+}
+
+/// "1,0 GiB → 98,3 MiB (9,6%) · 4,21 s (243 MiB/s)".
+fn zip_line(s: &ZipSummary, secs: f64) -> String {
+    let ratio = s.archive as f64 * 100.0 / s.uncompressed.max(1) as f64;
+    let speed = if s.uncompressed >= MIB {
+        format!(
+            " ({:.0} MiB/s)",
+            s.uncompressed as f64 / MIB as f64 / secs.max(1e-9)
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        "{} → {} ({ratio:.1}%) · {secs:.2} s{speed}",
+        human(s.uncompressed),
+        human(s.archive)
+    )
 }
 
 /// Kiểu thụt lề từ tham số dòng lệnh.

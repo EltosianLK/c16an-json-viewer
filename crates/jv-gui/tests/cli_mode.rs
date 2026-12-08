@@ -114,3 +114,21 @@ fn formatting_refuses_to_overwrite_its_input() {
     assert!(!out.status.success());
     assert_eq!(std::fs::read_to_string(f.path()).unwrap(), "[1, 2]");
 }
+
+#[test]
+fn zip_replaces_json_extension_and_keeps_file_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("Báo cáo.json");
+    std::fs::write(&input, "[1, 2, 3]").unwrap();
+    let out = run(&["zip".as_ref(), input.as_os_str()]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("Báo cáo.zip"), "{stdout}");
+    let zip = std::fs::read(dir.path().join("Báo cáo.zip")).unwrap();
+    let name = "Báo cáo.json".as_bytes();
+    assert_eq!(&zip[30..30 + name.len()], name);
+}

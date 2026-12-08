@@ -11,6 +11,7 @@ use jv_core::{Config, StructuralIndex};
 
 use crate::app::JvApp;
 use crate::document::Document;
+use crate::tools::Task;
 
 struct Harness {
     ctx: egui::Context,
@@ -426,7 +427,7 @@ fn export_pretty_and_compact_write_files() {
     let dir = tempfile::tempdir().unwrap();
     let pretty = dir.path().join("p.json");
     h.app.start_tool(
-        Some((pretty.clone(), Style::Pretty(Indent::Spaces(2)))),
+        Task::Export(pretty.clone(), Style::Pretty(Indent::Spaces(2))),
         || {},
     );
     h.run_until(|a| a.tool.is_none());
@@ -442,7 +443,7 @@ fn export_pretty_and_compact_write_files() {
 
     let compact = dir.path().join("c.json");
     h.app
-        .start_tool(Some((compact.clone(), Style::Compact)), || {});
+        .start_tool(Task::Export(compact.clone(), Style::Compact), || {});
     h.run_until(|a| a.tool.is_none());
     assert_eq!(
         std::fs::read_to_string(&compact).unwrap(),
@@ -456,7 +457,8 @@ fn export_of_invalid_json_leaves_no_file() {
     let mut h = Harness::with_json(r#"{"x": [1, 2, ]}"#);
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("c.json");
-    h.app.start_tool(Some((out.clone(), Style::Compact)), || {});
+    h.app
+        .start_tool(Task::Export(out.clone(), Style::Compact), || {});
     h.run_until(|a| a.tool.is_none());
     assert!(h.app.report.is_some());
     assert!(!out.exists());
@@ -483,4 +485,42 @@ fn opening_file_that_fails_at_first_level_shows_error_window() {
 fn tool_commands_need_an_open_document() {
     let h = Harness::empty();
     assert!(!crate::command::Command::Check.enabled(&h.app));
+}
+
+#[test]
+fn zip_command_writes_zip_next_to_file_with_original_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("dư nợ.json");
+    std::fs::write(&input, br#"{"a": [1, 2, 3]}"#).unwrap();
+    let mut h = Harness::empty();
+    h.app.open(input.clone(), || {});
+    h.run_until(|a| a.loading.is_none());
+    let ctx = h.ctx.clone();
+    h.app.run(crate::command::Command::Zip, &ctx);
+    h.run_until(|a| a.tool.is_none());
+    let out = dir.path().join("dư nợ.zip");
+    let zip = std::fs::read(&out).expect("đã tạo file .zip");
+    assert_eq!(&zip[..4], b"PK\x03\x04");
+    let name = "dư nợ.json".as_bytes();
+    assert_eq!(&zip[30..30 + name.len()], name, "giữ tên file gốc");
+    assert!(
+        h.app.status.text.contains("Đã nén thành dư nợ.zip"),
+        "{}",
+        h.app.status.text
+    );
+}
+
+#[test]
+fn zip_works_even_when_json_is_invalid_deep_inside() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("a.json");
+    std::fs::write(&input, br#"{"a": {"b": [1,,2]}}"#).unwrap();
+    let mut h = Harness::empty();
+    h.app.open(input, || {});
+    h.run_until(|a| a.loading.is_none());
+    let out = dir.path().join("a.zip");
+    h.app.start_tool(Task::Zip(out.clone()), || {});
+    h.run_until(|a| a.tool.is_none());
+    assert!(out.exists());
+    assert!(h.app.report.is_none());
 }

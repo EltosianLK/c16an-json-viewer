@@ -110,3 +110,17 @@ thời gian mở tăng theo tốc độ đĩa (đo được 6,5 s trên máy ả
   ghép mảnh ngẫu nhiên): 0 khác biệt về hợp lệ/không hợp lệ; với mẫu hợp lệ, kết quả compact và
   pretty parse ra đúng giá trị gốc và `compact(pretty(x)) == compact(x)`. Bỏ qua 18.231 mẫu chứa
   `\uD800` lẻ hoặc số vượt `f64` (ngữ pháp đúng, `serde_json` từ chối vì lý do giá trị).
+
+## Nén `.zip` (release, page cache nóng, máy ảo 4 nhân dùng chung)
+
+| File | Kết quả | Thời gian | Tốc độ |
+|---|---|---:|---:|
+| `wide` 256 MiB | 38,6 MiB (15,1%) | 1,53 s | 167 MiB/s |
+| `mixed` 1,00 GiB | 137,3 MiB (13,4%) | 5,31 s | 193 MiB/s |
+| `wide` 256 MiB bằng `zip -9` (Info-ZIP, một luồng) | 37,8 MiB | 6,55 s | 39 MiB/s |
+| `wide` 256 MiB bằng `zip -6` | 38,0 MiB | 4,12 s | 62 MiB/s |
+
+- Nhanh hơn `zip -9` 4,3 lần, file lớn hơn 2,1% (một phần do khác thư viện Deflate, một phần do
+  ranh giới khối). So với `flate2` một luồng cùng thư viện: lớn hơn < 1% (test tự động).
+- Kiểm chứng: `unzip -t` "No errors detected", `zipfile.testzip()` của Python không lỗi; tên file,
+  kích thước, thời gian sửa đổi đúng.

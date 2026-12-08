@@ -5,19 +5,16 @@
 //! chạy được với file hàng chục GB ánh xạ bằng mmap. Kiểm tra và định dạng dùng chung
 //! một bộ duyệt [`Walker`]; chỉ khác nhau ở [`Emit`] nhận token (DRY).
 
-use std::fs::{self, File};
-use std::io::{self, BufWriter, Write};
-use std::path::{Path, PathBuf};
+use std::io::{self, Write};
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use crate::error::{JvError, Result};
+use crate::output;
 use crate::progress::Ticker;
 use crate::scan::{is_ws, skip_ws};
 use crate::token;
 use crate::Config;
-
-/// Bộ đệm ghi file đầu ra.
-const OUT_BUFFER: usize = 4 << 20;
 
 /// Kiểu thụt lề khi định dạng đẹp.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,8 +66,7 @@ pub fn write_formatted(
     }
 }
 
-/// Ghi kết quả ra file `out` một cách an toàn: ghi vào `<out>.part` rồi đổi tên khi
-/// thành công; lỗi hoặc huỷ thì xoá file tạm, `out` cũ (nếu có) giữ nguyên.
+/// Ghi kết quả ra file `out` một cách an toàn (xem [`output::write_atomically`]).
 pub fn format_to_file(
     bytes: &[u8],
     style: Style,
@@ -78,57 +74,12 @@ pub fn format_to_file(
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
 ) -> Result<Summary> {
-    let part = part_path(out);
-    let result = write_part(bytes, style, &part, progress, cancel).and_then(|summary| {
-        fs::rename(&part, out).map_err(|e| io_error(out, e))?;
-        Ok(summary)
-    });
-    if result.is_err() {
-        // Dọn file tạm; nếu không xoá được thì lỗi gốc vẫn quan trọng hơn.
-        let _ = fs::remove_file(&part);
-    }
-    result
-}
-
-/// Từ chối ghi đè lên chính file đang đọc (file đầu vào được ánh xạ bằng mmap).
-pub fn ensure_distinct(input: &Path, output: &Path) -> Result<()> {
-    match (fs::canonicalize(input), fs::canonicalize(output)) {
-        (Ok(a), Ok(b)) if a == b => Err(JvError::SameFile { path: b }),
-        _ => Ok(()),
-    }
+    output::write_atomically(out, |w| write_formatted(bytes, style, w, progress, cancel))
 }
 
 /// Báo tiến độ theo chu kỳ mặc định của [`Config`].
 fn ticker<'a>(progress: &'a dyn Fn(u64), cancel: &'a AtomicBool) -> Ticker<'a> {
     Ticker::new(0, Config::default().progress_interval, progress, cancel)
-}
-
-/// `<out>.part`.
-fn part_path(out: &Path) -> PathBuf {
-    let mut name = out.as_os_str().to_owned();
-    name.push(".part");
-    PathBuf::from(name)
-}
-
-fn io_error(path: &Path, source: io::Error) -> JvError {
-    JvError::Io {
-        path: path.to_path_buf(),
-        source,
-    }
-}
-
-fn write_part(
-    bytes: &[u8],
-    style: Style,
-    part: &Path,
-    progress: &dyn Fn(u64),
-    cancel: &AtomicBool,
-) -> Result<Summary> {
-    let file = File::create(part).map_err(|e| io_error(part, e))?;
-    let mut w = BufWriter::with_capacity(OUT_BUFFER, file);
-    let summary = write_formatted(bytes, style, &mut w, progress, cancel)?;
-    w.flush().map_err(|e| io_error(part, e))?;
-    Ok(summary)
 }
 
 // ---------------------------------------------------------------- đầu ra
@@ -548,32 +499,5 @@ mod tests {
         let ticker = Ticker::new(0, 1024, &|_| {}, &cancel);
         let result = Walker::new(s.as_bytes(), Discard, ticker).run();
         assert!(matches!(result, Err(JvError::Cancelled)));
-    }
-
-    #[test]
-    fn format_to_file_is_atomic() {
-        let dir = tempfile::tempdir().unwrap();
-        let out = dir.path().join("out.json");
-        let cancel = AtomicBool::new(false);
-        format_to_file(b"[ 1 , 2 ]", Style::Compact, &out, &|_| {}, &cancel).unwrap();
-        assert_eq!(fs::read_to_string(&out).unwrap(), "[1,2]");
-        // Lỗi giữa chừng: file cũ giữ nguyên, không để lại file tạm.
-        let err = format_to_file(b"[1,,2]", Style::Compact, &out, &|_| {}, &cancel);
-        assert!(err.is_err());
-        assert_eq!(fs::read_to_string(&out).unwrap(), "[1,2]");
-        assert!(!part_path(&out).exists());
-    }
-
-    #[test]
-    fn same_input_and_output_is_refused() {
-        let dir = tempfile::tempdir().unwrap();
-        let f = dir.path().join("a.json");
-        fs::write(&f, "[]").unwrap();
-        let alias = dir.path().join(".").join("a.json");
-        assert!(matches!(
-            ensure_distinct(&f, &alias),
-            Err(JvError::SameFile { .. })
-        ));
-        assert!(ensure_distinct(&f, &dir.path().join("b.json")).is_ok());
     }
 }

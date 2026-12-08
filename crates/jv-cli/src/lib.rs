@@ -1,5 +1,5 @@
 //! Lệnh dòng lệnh: lập chỉ mục, lấy giá trị theo đường dẫn, kiểm tra cấu trúc,
-//! thu gọn / định dạng đẹp, sinh dữ liệu test.
+//! thu gọn / định dạng đẹp, nén zip, sinh dữ liệu test.
 //!
 //! Dùng chung cho binary `jv-cli` và chế độ dòng lệnh của `c16an-json-viewer`.
 
@@ -78,6 +78,14 @@ enum Cmd {
         #[arg(long)]
         tab: bool,
     },
+    /// Nén file thành .zip (Deflate mức 9, giữ tên file): `a.json` → `a.zip`.
+    Zip {
+        /// File cần nén.
+        file: PathBuf,
+        /// File .zip đầu ra (mặc định cạnh file gốc, đổi đuôi .json thành .zip).
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
     /// Sinh file JSON test.
     Gen {
         /// File đầu ra.
@@ -97,12 +105,13 @@ enum Cmd {
 /// Tham số đầu tiên là lệnh CLI (hoặc cờ trợ giúp/phiên bản) chứ không phải đường dẫn file.
 /// Dùng để `c16an-json-viewer` chọn chế độ: có lệnh → CLI, còn lại → giao diện.
 pub fn is_cli_invocation(first_arg: &OsStr) -> bool {
-    const ARGS: [&str; 11] = [
+    const ARGS: [&str; 12] = [
         "index",
         "get",
         "check",
         "compact",
         "pretty",
+        "zip",
         "gen",
         "help",
         "-h",
@@ -134,6 +143,7 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
             let style = Style::Pretty(tools::indent(indent, tab));
             tools::cmd_format(&file, out.as_deref(), style)
         }
+        Cmd::Zip { file, out } => tools::cmd_zip(&file, out.as_deref()),
         Cmd::Gen {
             out,
             size_mb,

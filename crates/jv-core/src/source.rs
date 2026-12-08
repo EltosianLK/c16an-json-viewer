@@ -58,6 +58,11 @@ impl FileSource {
         &self.mmap[self.body_start..]
     }
 
+    /// Toàn bộ nội dung file, kể cả BOM (dùng khi cần giữ nguyên từng byte, ví dụ nén zip).
+    pub fn raw_bytes(&self) -> &[u8] {
+        &self.mmap
+    }
+
     /// Số byte của [`FileSource::bytes`].
     pub fn len(&self) -> u64 {
         self.bytes().len() as u64
