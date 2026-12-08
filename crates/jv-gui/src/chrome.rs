@@ -35,6 +35,14 @@ impl JvApp {
             ui.menu_button("Xem", |ui| self.view_menu(ui, &mut picked));
             ui.menu_button("Trợ giúp", |ui| {
                 self.item(ui, Command::ShowShortcuts, "Phím tắt", "", &mut picked);
+                ui.separator();
+                self.item(
+                    ui,
+                    Command::Donate,
+                    "Mời tác giả ly cafe ☕",
+                    "",
+                    &mut picked,
+                );
             });
         });
         if let Some(cmd) = picked {

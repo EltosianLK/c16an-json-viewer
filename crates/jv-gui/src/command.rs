@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, gui_zoom, Theme, ViewportCommand};
 
-use crate::app::JvApp;
+use crate::app::{JvApp, DONATE_URL};
 
 /// Một lệnh có thể gọi từ menu, phím tắt hoặc nút.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +29,8 @@ pub enum Command {
     ZoomReset,
     /// Hiện bảng phím tắt.
     ShowShortcuts,
+    /// Mở trang mời tác giả ly cafe (MoMo) trong trình duyệt.
+    Donate,
     /// Đóng ứng dụng.
     Quit,
 }
@@ -71,6 +73,13 @@ impl JvApp {
             Command::ZoomOut => gui_zoom::zoom_out(ctx),
             Command::ZoomReset => ctx.set_zoom_factor(1.0),
             Command::ShowShortcuts => self.show_shortcuts = true,
+            Command::Donate => {
+                ctx.open_url(egui::OpenUrl::new_tab(DONATE_URL));
+                self.set_status(
+                    "Đã mở trang mời cafe (MoMo) trong trình duyệt. Cảm ơn bạn!",
+                    false,
+                );
+            }
             Command::Quit => ctx.send_viewport_cmd(ViewportCommand::Close),
         }
     }

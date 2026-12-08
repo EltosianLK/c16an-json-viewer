@@ -349,3 +349,20 @@ fn theme_command_switches_visuals() {
     h.frame(vec![]);
     assert_eq!(h.ctx.theme(), egui::Theme::Dark);
 }
+
+#[test]
+fn donate_command_opens_momo_link_in_browser() {
+    let mut h = Harness::empty();
+    let input = RawInput::default();
+    let app = &mut h.app;
+    let mut out = h.ctx.run_ui(input, |ui| {
+        app.run(crate::command::Command::Donate, &ui.ctx().clone());
+    });
+    out.textures_delta.clear();
+    let url = out.platform_output.commands.iter().find_map(|c| match c {
+        OutputCommand::OpenUrl(u) => Some(u.url.as_str()),
+        _ => None,
+    });
+    assert_eq!(url, Some(crate::app::DONATE_URL));
+    assert!(url.unwrap().starts_with("https://me.momo.vn/"));
+}

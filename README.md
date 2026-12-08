@@ -97,7 +97,7 @@ Thanh menu:
 - **Tệp**: Mở file…, Thoát.
 - **Sửa**: Tìm…, Tìm tiếp, Copy đường dẫn, Copy giá trị.
 - **Xem**: Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
-- **Trợ giúp**: bảng phím tắt.
+- **Trợ giúp**: bảng phím tắt, mời tác giả ly cafe (mở trang MoMo).
 
 Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm xám.
 
@@ -177,6 +177,12 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 - Phát hành: tạo tag dạng `v0.1.0` rồi push tag (`git tag v0.1.0 && git push origin v0.1.0`).
   Workflow `release.yml` build bản Windows, đóng gói zip (exe, icon, README, LICENSE,
   `packaging/HUONG_DAN.txt`) và đính vào trang Releases.
+
+## Ủng hộ tác giả
+
+Nếu c16an JSON Viewer giúp ích cho bạn, mời tác giả một ly cafe ☕ qua MoMo:
+**[me.momo.vn/1WfbFntmimCvCvtR](https://me.momo.vn/1WfbFntmimCvCvtR)** — hoặc trong ứng dụng chọn
+**Trợ giúp → Mời tác giả ly cafe**.
 
 ## Giấy phép
 

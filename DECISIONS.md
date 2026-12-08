@@ -198,3 +198,7 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     nhấp đúp) thì gọi `FreeConsole` để đóng cửa sổ đen. Hai lời gọi WinAPI (`unsafe`, có
     `// SAFETY:`) nằm riêng trong `jv-gui/src/console.rs`; quy tắc "unsafe chỉ ở source.rs" áp dụng
     cho jv-core.
+69. **Mời cafe bằng link MoMo, không để thông tin ngân hàng trong repo**: repo công khai nên số tài
+    khoản/QR ngân hàng (dù ở README hay trong mã nguồn) đều lộ. Menu Trợ giúp → "Mời tác giả ly
+    cafe" chỉ mở `DONATE_URL` (trang MoMo) bằng trình duyệt qua `ctx.open_url`; không thêm cửa sổ
+    hay ảnh nhúng nào (KISS).

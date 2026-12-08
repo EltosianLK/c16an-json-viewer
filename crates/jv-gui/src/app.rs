@@ -15,6 +15,8 @@ use crate::job::Job;
 
 /// Tên ứng dụng (tiêu đề cửa sổ).
 pub const APP_NAME: &str = "c16an JSON Viewer";
+/// Trang nhận ủng hộ (MoMo) của tác giả — mở bằng trình duyệt, repo không chứa thông tin ngân hàng.
+pub const DONATE_URL: &str = "https://me.momo.vn/1WfbFntmimCvCvtR";
 
 /// Giá trị lớn hơn ngưỡng này không được copy vào clipboard.
 pub const MAX_COPY_BYTES: usize = 16 << 20;
