@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui::{self, Event, Key, Modifiers};
+use jv_core::location::Diagnostic;
 use jv_core::preview::{group_digits, human_size};
 use jv_core::search::{find_wrapping, DEFAULT_CHUNK};
 use jv_core::{Config, FileSource, JvError, StructuralIndex};
@@ -12,6 +13,7 @@ use jv_core::{Config, FileSource, JvError, StructuralIndex};
 use crate::command::Command;
 use crate::document::Document;
 use crate::job::Job;
+use crate::tools::{ErrorReport, ToolJob};
 
 /// Tên ứng dụng (tiêu đề cửa sổ).
 pub const APP_NAME: &str = "c16an JSON Viewer";
@@ -27,6 +29,9 @@ pub struct Loaded {
     src: Arc<FileSource>,
     index: StructuralIndex,
 }
+
+/// Kết quả job mở file: đã lập chỉ mục, hoặc JSON hỏng đã được định vị lỗi.
+pub type Opened = Result<Loaded, Diagnostic>;
 
 /// Dòng trạng thái ở đáy cửa sổ.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -52,7 +57,13 @@ pub struct Search {
 pub struct JvApp {
     pub cfg: Config,
     pub doc: Option<Document>,
-    pub loading: Option<Job<Loaded>>,
+    pub loading: Option<Job<Opened>>,
+    /// Job kiểm tra / xuất đang chạy.
+    pub tool: Option<ToolJob>,
+    /// Lỗi cấu trúc JSON đang hiển thị trong cửa sổ lỗi.
+    pub report: Option<ErrorReport>,
+    /// Tên file mở gần nhất (để ghi trên cửa sổ lỗi khi mở thất bại).
+    pub last_opened: String,
     pub search: Search,
     pub status: Status,
     /// Yêu cầu focus ô tìm kiếm ở frame kế tiếp (Ctrl+F).
@@ -74,6 +85,9 @@ impl JvApp {
             cfg,
             doc: None,
             loading: None,
+            tool: None,
+            report: None,
+            last_opened: String::new(),
             search: Search::default(),
             status: Status {
                 text: "Mở file JSON (Ctrl+O) hoặc kéo-thả vào cửa sổ.".into(),
@@ -90,12 +104,16 @@ impl JvApp {
     /// Mở file ở luồng nền. Job cũ (nếu có) bị huỷ khi bị thay thế.
     pub fn open(&mut self, path: PathBuf, notify: impl Fn() + Send + 'static) {
         let total = std::fs::metadata(&path).map_or(0, |m| m.len());
-        let label = format!("Đang lập chỉ mục {}", file_name(&path));
+        self.last_opened = file_name(&path);
+        let label = format!("Đang lập chỉ mục {}", self.last_opened);
         let cfg = self.cfg.clone();
         self.loading = Some(Job::spawn(label, total, notify, move |progress, cancel| {
             let src = Arc::new(FileSource::open(&path)?);
-            let index = StructuralIndex::build_with_config(src.bytes(), &cfg, progress, cancel)?;
-            Ok(Loaded { path, src, index })
+            match StructuralIndex::build_with_config(src.bytes(), &cfg, progress, cancel) {
+                Ok(index) => Ok(Ok(Loaded { path, src, index })),
+                // JSON hỏng: định vị lỗi ngay ở đây, khi dữ liệu còn trong tay.
+                Err(e) => Diagnostic::new(&e, src.bytes()).map(Err).ok_or(e),
+            }
         }));
         self.set_status("", false);
     }
@@ -140,40 +158,60 @@ impl JvApp {
                 self.on_search_done(result, query);
             }
         }
+        if let Some(result) = self.tool.as_mut().and_then(|t| t.job.poll()) {
+            if let Some(t) = self.tool.take() {
+                self.on_tool_done(result, t.out, t.job.elapsed().as_secs_f64());
+            }
+        }
     }
 
     /// Huỷ mọi job đang chạy.
     pub fn cancel_jobs(&mut self) {
-        if self.loading.take().is_some() || self.search.job.take().is_some() {
+        let loading = self.loading.take().is_some();
+        let search = self.search.job.take().is_some();
+        if loading | search | self.tool.take().is_some() {
             self.set_status("Đã huỷ.", false);
         }
     }
 
-    fn on_loaded(&mut self, result: Result<Loaded, JvError>, secs: f64) {
-        let opened = result.and_then(|l| {
-            let src: Arc<dyn jv_core::ByteSource> = l.src;
-            Document::new(l.path, src, l.index, self.cfg.clone())
-        });
-        match opened {
-            Ok(doc) => {
-                self.set_status(
-                    &format!(
-                        "Đã mở {} · {} · {} container · mở trong {secs:.2} s",
-                        file_name(doc.path()),
-                        human_size(doc.len()),
-                        group_digits(doc.container_count() as u64)
-                    ),
-                    false,
-                );
-                self.doc = Some(doc);
-                self.search = Search {
-                    query: std::mem::take(&mut self.search.query),
-                    ..Search::default()
-                };
-            }
-            Err(JvError::Cancelled) => self.set_status("Đã huỷ lập chỉ mục.", false),
-            Err(e) => self.set_status(&format!("Lỗi: {e}"), true),
+    fn on_loaded(&mut self, result: Result<Opened, JvError>, secs: f64) {
+        let loaded = match result {
+            Ok(Ok(loaded)) => loaded,
+            Ok(Err(diag)) => return self.show_error(diag, false),
+            Err(JvError::Cancelled) => return self.set_status("Đã huỷ lập chỉ mục.", false),
+            Err(e) => return self.set_status(&format!("Lỗi: {e}"), true),
+        };
+        // Giữ một tham chiếu dữ liệu để định vị lỗi nếu dựng cây thất bại
+        // (lập chỉ mục dễ dãi cho qua, lỗi nằm ngay ở cấp đầu như `[1, 2, ]`).
+        let src = Arc::clone(&loaded.src);
+        let bytes: Arc<dyn jv_core::ByteSource> = loaded.src;
+        match Document::new(loaded.path, bytes, loaded.index, self.cfg.clone()) {
+            Ok(doc) => self.on_opened(doc, secs),
+            Err(e) => match Diagnostic::new(&e, src.bytes()) {
+                Some(diag) => self.show_error(diag, false),
+                None => self.set_status(&format!("Lỗi: {e}"), true),
+            },
         }
+    }
+
+    fn on_opened(&mut self, doc: Document, secs: f64) {
+        self.set_status(
+            &format!(
+                "Đã mở {} · {} · {} container · mở trong {secs:.2} s",
+                file_name(doc.path()),
+                human_size(doc.len()),
+                group_digits(doc.container_count() as u64)
+            ),
+            false,
+        );
+        self.doc = Some(doc);
+        // Kết quả công cụ / lỗi của file cũ không còn ý nghĩa.
+        self.tool = None;
+        self.report = None;
+        self.search = Search {
+            query: std::mem::take(&mut self.search.query),
+            ..Search::default()
+        };
     }
 
     fn on_search_done(&mut self, result: Result<Option<u64>, JvError>, query: String) {
@@ -248,6 +286,7 @@ impl JvApp {
             (keys.find, Command::Find),
             (keys.find_next, Command::FindNext),
             (keys.copy, Command::CopyPath),
+            (keys.check, Command::Check),
         ];
         for (_, cmd) in commands.into_iter().filter(|(pressed, _)| *pressed) {
             self.run(cmd, ctx);
@@ -307,6 +346,7 @@ struct Keys {
     find: bool,
     find_next: bool,
     copy: bool,
+    check: bool,
     up: bool,
     down: bool,
     page_up: bool,
@@ -323,6 +363,7 @@ impl Keys {
             open: i.consume_key(Modifiers::COMMAND, Key::O),
             find: i.consume_key(Modifiers::COMMAND, Key::F),
             find_next: i.consume_key(Modifiers::NONE, Key::F3),
+            check: i.consume_key(Modifiers::NONE, Key::F7),
             ..Keys::default()
         };
         if typing {

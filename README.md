@@ -90,6 +90,7 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 | `Ctrl+F` | Đưa con trỏ vào ô tìm kiếm (`Enter` để tìm) |
 | `F3` | Tìm tiếp; hết file thì quay vòng về đầu |
 | `Ctrl+C` | Copy JSONPath của nút đang chọn |
+| `F7` | Kiểm tra cấu trúc JSON (báo dòng, cột lỗi) |
 | `Ctrl +` / `Ctrl −` / `Ctrl+0` | Phóng to / thu nhỏ / cỡ mặc định |
 | Nhấp chuột | Chọn dòng (bấm ở bất kỳ đâu trên dòng); nhấp mũi tên hoặc nhấp đúp để bung/thu |
 
@@ -97,13 +98,32 @@ Thanh menu:
 - **Tệp**: Mở file…, Thoát.
 - **Sửa**: Tìm…, Tìm tiếp, Copy đường dẫn, Copy giá trị.
 - **Xem**: Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
+- **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
+  (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab.
 - **Trợ giúp**: bảng phím tắt, mời tác giả ly cafe (mở trang MoMo).
 
 Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm xám.
 
 Panel bên phải hiển thị đường dẫn, kiểu và kích thước của nút đang chọn. Giá trị ≤ 1 MB được
-pretty-print; giá trị lớn hơn chỉ hiện 64 KB raw đầu tiên. Nút **Copy giá trị** copy giá trị raw, tối
+pretty-print, giữ nguyên thứ tự khoá và cách viết số/chuỗi gốc; giá trị lớn hơn chỉ hiện 64 KB raw
+đầu tiên. Nút **Copy giá trị** copy giá trị raw, tối
 đa 16 MB.
+
+### Kiểm tra cấu trúc, thu gọn và định dạng đẹp
+
+Bộ lập chỉ mục chỉ kiểm tra khung ngoặc để mở file thật nhanh, nên file có lỗi nhỏ như `[1,,2]` vẫn
+mở được. **Công cụ → Kiểm tra cấu trúc JSON** (`F7`) kiểm tra toàn bộ file theo đúng chuẩn RFC 8259:
+ngoặc, dấu phẩy, dấu hai chấm, tên khoá phải trong ngoặc kép, chuỗi (ký tự điều khiển, escape,
+UTF-8), số (`01`, `1.`, `1e` là sai) và `true`/`false`/`null`.
+
+Khi gặp lỗi, cửa sổ **Lỗi cấu trúc JSON** hiện thông báo, dòng, cột, offset và đoạn văn bản quanh
+lỗi có dấu `^` chỉ đúng chỗ sai; cây tự nhảy tới nút chứa lỗi (nút **Đến vị trí lỗi** để quay lại).
+Lỗi hay gặp có gợi ý riêng: dấu phẩy thừa, khoá không có ngoặc kép, nháy đơn, chú thích `//`,
+`NaN`/`Infinity`. File hỏng tới mức không mở được cũng hiện cửa sổ này.
+
+**Xuất bản thu gọn / định dạng đẹp** kiểm tra và ghi file mới trong cùng một lượt. File được ghi vào
+`<tên>.part` rồi mới đổi tên khi xong, nên nếu JSON sai, bị huỷ hay đầy đĩa thì không để lại file dở
+dang. Không cho ghi đè lên chính file đang mở.
 
 ## Dùng dòng lệnh
 
@@ -118,12 +138,30 @@ c16an-json-viewer gen data.json --size-mb 1024 --shape mixed
 # Lập chỉ mục và in thống kê: kích thước, số container, thời gian, MB/s, RAM index
 c16an-json-viewer index data.json
 
+# Kiểm tra cấu trúc JSON chặt chẽ; sai thì in dòng, cột và chỉ đúng chỗ lỗi, mã thoát 1
+c16an-json-viewer check data.json
+
+# Thu gọn / định dạng đẹp: có -o thì ghi file (an toàn qua file tạm), không có thì in ra stdout
+c16an-json-viewer compact data.json -o data.min.json
+c16an-json-viewer pretty data.json -o data.pretty.json            # thụt lề 2 dấu cách
+c16an-json-viewer pretty data.json --indent 4 > data.pretty.json
+c16an-json-viewer pretty data.json --tab -o data.pretty.json
+
 # In giá trị raw theo JSONPath (dán được đường dẫn copy từ GUI)
 c16an-json-viewer get data.json '$.data[60000006].k'
 c16an-json-viewer get data.json "\$.meta['ghi_chú']"
 ```
 
-Khi có lỗi, chương trình in một dòng thông báo kèm offset (nếu có) và trả mã thoát khác 0. Muốn mở
+Ví dụ lỗi của `check`:
+
+```text
+Lỗi: JSON không hợp lệ tại offset 96: số không được có chữ số 0 thừa ở đầu
+  tại dòng 4, cột 29 (offset 96)
+  │     {"mã": "KH02", "dư nợ": 01}
+  │                             ^
+```
+
+Khi có lỗi, chương trình in thông báo kèm dòng, cột và offset (nếu có) và trả mã thoát khác 0. Muốn mở
 giao diện với một file tên trùng tên lệnh (ví dụ file tên `get`), ghi kèm thư mục: `./get`.
 
 Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']` (escape `\'` và `\\`),
@@ -138,6 +176,8 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 | Bung mảng 50 triệu phần tử: lần đầu / các lần sau | 646 ms / < 0,1 ms |
 | Tìm kiếm 1 GB và reveal (lập checkpoint chạy ở luồng nền) | 120 ms tìm + 0,9 s nền; UI chỉ tốn 54 ms |
 | Một frame khi có > 1 triệu dòng hiển thị | ~8 ms (bản debug) |
+| Kiểm tra cấu trúc chặt chẽ (`check`), 1 GiB | 2,8–3,4 s (300–380 MiB/s) |
+| Thu gọn 1 GiB / định dạng đẹp 256 MiB | 4,1 s / 1,2–1,4 s |
 
 ## Giới hạn đã biết
 
@@ -147,7 +187,8 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
   chú `// SAFETY:`).
 - **Index không kiểm tra đầy đủ ngữ pháp JSON**, để đạt tốc độ. Ví dụ `{"a" 1}` vẫn lập chỉ mục
   được. Lỗi cấu trúc như ngoặc không khớp, chuỗi không đóng hay dữ liệu thừa vẫn được báo kèm offset.
-  Lỗi cú pháp cục bộ được Navigator báo khi bung tới nút chứa lỗi.
+  Lỗi cú pháp cục bộ được Navigator báo khi bung tới nút chứa lỗi. Dùng **Công cụ → Kiểm tra cấu trúc JSON**
+  (`F7`) hoặc lệnh `check` để kiểm tra đầy đủ.
 - **RAM index = 32 byte × số container.** JSON dày container có thể cần index lớn, ví dụ 5 GB
   dạng `deep` cần ~5 GB RAM index. Mảng chỉ chứa số hoặc chuỗi tốn rất ít.
 - **Lần đầu bung một trang sâu trong mảng lớn** phải duyệt toàn bộ container đó một lần để lập
@@ -156,7 +197,13 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
   dạng đã escape trong file, ví dụ `\"` hay `é`, không theo chuỗi đã decode.
 - **Key trùng trong object**: mỗi key hiển thị như một dòng riêng; lệnh `get` và JSONPath lấy key
   xuất hiện đầu tiên.
-- **Chỉ hỗ trợ UTF-8.** UTF-8 không hợp lệ trong chuỗi được hiển thị lossy (`�`), không gây lỗi.
+- **Chỉ hỗ trợ UTF-8.** UTF-8 không hợp lệ trong chuỗi được hiển thị lossy (`�`), không gây lỗi
+  khi xem; lệnh kiểm tra cấu trúc báo đó là lỗi.
+- **Định dạng đẹp file lồng rất sâu làm file phình lớn**: mỗi dòng thụt lề theo độ sâu, nên chuỗi
+  lồng 100.000 cấp tạo ra ~20 GB thụt lề. Dữ liệu thông thường (sâu vài chục cấp) tăng khoảng 1,5 lần.
+- **Kiểm tra cấu trúc theo ngữ pháp, không theo giá trị**: số rất lớn như `1e999` hợp lệ (không giới
+  hạn theo `f64`); `\uD800` đứng lẻ hợp lệ về ngữ pháp nên không bị báo lỗi. Thu gọn/định dạng đẹp
+  giữ nguyên cách viết gốc của số và chuỗi (`1.50` vẫn là `1.50`, `\u00e9` không bị đổi thành `é`).
 - Index chạy đơn luồng, không SIMD. Hướng tối ưu thêm: quét SIMD và lập chỉ mục song song nhiều luồng.
 
 ## Tiêu chí nghiệm thu
@@ -168,6 +215,8 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 - [x] Tìm kiếm tìm ra và tự bung tới đúng nút (test headless và kiểm tra trên GUI thật với file 1 GB).
 - [x] Copy path cho ra JSONPath dùng được với lệnh `get` (test `get_roundtrip` chạy với mọi nút).
 - [x] Toàn bộ case mục 6 có test và pass; proptest Navigator ↔ serde_json chạy 1.000 case.
+- [x] Kiểm tra cấu trúc khớp `serde_json` trên 281.769 mẫu JSON gần đúng / hỏng ngẫu nhiên
+      (0 khác biệt); compact và pretty giữ nguyên giá trị.
 - [x] Clippy và fmt sạch; README có hướng dẫn build, cách dùng và giới hạn đã biết.
 
 ## Phát triển và phát hành

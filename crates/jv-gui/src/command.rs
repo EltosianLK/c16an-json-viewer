@@ -1,6 +1,7 @@
 //! Lệnh người dùng — một nơi xử lý chung cho menu, phím tắt và nút bấm.
 
 use eframe::egui::{self, gui_zoom, Theme, ViewportCommand};
+use jv_core::format::Style;
 
 use crate::app::{JvApp, DONATE_URL};
 
@@ -17,6 +18,10 @@ pub enum Command {
     CopyPath,
     /// Copy giá trị raw của nút đang chọn.
     CopyValue,
+    /// Kiểm tra cấu trúc JSON chặt chẽ của file đang mở.
+    Check,
+    /// Xuất file đang mở ở dạng thu gọn / định dạng đẹp.
+    Export(Style),
     /// Thu gọn toàn bộ cây về gốc.
     CollapseAll,
     /// Đổi giao diện sáng / tối.
@@ -43,6 +48,7 @@ impl Command {
             Command::Find | Command::CopyPath | Command::CopyValue | Command::CollapseAll => {
                 app.doc.is_some()
             }
+            Command::Check | Command::Export(_) => app.doc.is_some() && app.tool.is_none(),
             _ => true,
         }
     }
@@ -63,6 +69,11 @@ impl JvApp {
             }
             Command::CopyPath => self.copy_path(ctx),
             Command::CopyValue => self.copy_value(ctx),
+            Command::Check => {
+                let repaint = ctx.clone();
+                self.start_tool(None, move || repaint.request_repaint());
+            }
+            Command::Export(style) => self.export_dialog(style, ctx),
             Command::CollapseAll => {
                 if let Some(doc) = self.doc.as_mut() {
                     doc.collapse_all();
@@ -91,6 +102,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Ctrl+F", "Tìm trong file"),
     ("F3", "Tìm tiếp (quay vòng về đầu)"),
     ("Ctrl+C", "Copy đường dẫn JSONPath"),
+    ("F7", "Kiểm tra cấu trúc JSON (báo dòng, cột lỗi)"),
     ("↑ / ↓", "Chọn dòng trên / dưới"),
     ("→ / Enter", "Bung nút, bung rồi thì vào con đầu"),
     ("←", "Thu nút, thu rồi thì về cha"),

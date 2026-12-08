@@ -1,9 +1,11 @@
 //! Phần "khung" giao diện: thanh menu, màn hình chào khi chưa mở file, bảng phím tắt.
 
 use eframe::egui::{self, Button, Grid, Key, RichText, Theme, Ui, Window};
+use jv_core::format::{Indent, Style};
 
 use crate::app::{JvApp, APP_NAME};
 use crate::command::{Command, SHORTCUTS};
+
 use crate::theme::{load_logo, Palette, ACCENT, NAVY};
 
 /// Kích thước logo trên màn hình chào (px).
@@ -33,6 +35,7 @@ impl JvApp {
                 self.item(ui, Command::CopyValue, "Copy giá trị", "", &mut picked);
             });
             ui.menu_button("Xem", |ui| self.view_menu(ui, &mut picked));
+            ui.menu_button("Công cụ", |ui| self.tools_menu(ui, &mut picked));
             ui.menu_button("Trợ giúp", |ui| {
                 self.item(ui, Command::ShowShortcuts, "Phím tắt", "", &mut picked);
                 ui.separator();
@@ -67,6 +70,28 @@ impl JvApp {
         self.item(ui, Command::ZoomIn, "Phóng to", "Ctrl +", picked);
         self.item(ui, Command::ZoomOut, "Thu nhỏ", "Ctrl −", picked);
         self.item(ui, Command::ZoomReset, "Cỡ mặc định", "Ctrl+0", picked);
+    }
+
+    fn tools_menu(&self, ui: &mut Ui, picked: &mut Option<Command>) {
+        self.item(ui, Command::Check, "Kiểm tra cấu trúc JSON", "F7", picked);
+        ui.separator();
+        let compact = Command::Export(Style::Compact);
+        self.item(ui, compact, "Xuất bản thu gọn (compact)…", "", picked);
+        ui.menu_button("Xuất bản định dạng đẹp (pretty)", |ui| {
+            for (indent, label) in [
+                (Indent::Spaces(2), "Thụt lề 2 dấu cách…"),
+                (Indent::Spaces(4), "Thụt lề 4 dấu cách…"),
+                (Indent::Tab, "Thụt lề bằng Tab…"),
+            ] {
+                self.item(
+                    ui,
+                    Command::Export(Style::Pretty(indent)),
+                    label,
+                    "",
+                    picked,
+                );
+            }
+        });
     }
 
     /// Một mục menu: ghi lệnh vào `picked` khi được bấm.

@@ -184,6 +184,13 @@ fn open_file_in_background_then_errors_show_offset() {
         h.app.doc.is_some(),
         "lỗi file mới không làm mất file đang xem"
     );
+    let report = h.app.report.as_ref().expect("hiện cửa sổ lỗi");
+    assert!(
+        !report.in_doc,
+        "lỗi của file chưa mở được → không có nút nhảy tới"
+    );
+    assert_eq!(report.diag.location.column, 10);
+    h.frame(vec![]); // cửa sổ lỗi vẽ được
 }
 
 #[test]
@@ -365,4 +372,115 @@ fn donate_command_opens_momo_link_in_browser() {
     });
     assert_eq!(url, Some(crate::app::DONATE_URL));
     assert!(url.unwrap().starts_with("https://me.momo.vn/"));
+}
+
+fn run_check(h: &mut Harness) {
+    h.app.run(crate::command::Command::Check, &h.ctx.clone());
+    assert!(h.app.tool.is_some(), "kiểm tra chạy ở luồng nền");
+    h.run_until(|a| a.tool.is_none());
+}
+
+#[test]
+fn check_valid_document_reports_summary() {
+    let mut h = Harness::with_json(r#"{"a":[1,2],"b":{"c":null}}"#);
+    run_check(&mut h);
+    assert!(!h.app.status.error, "{}", h.app.status.text);
+    assert!(
+        h.app.status.text.contains("JSON hợp lệ"),
+        "{}",
+        h.app.status.text
+    );
+    assert!(
+        h.app.status.text.contains("6 giá trị"),
+        "{}",
+        h.app.status.text
+    );
+    assert!(h.app.report.is_none());
+}
+
+#[test]
+fn f7_check_shows_error_window_and_jumps_to_bad_node() {
+    // Lập chỉ mục (dễ dãi) mở được, kiểm tra chặt chẽ phát hiện `tru`.
+    let mut h = Harness::with_json("{\n  \"a\": [1, 2],\n  \"b\": {\"c\": 01}\n}");
+    h.press(Key::F7, Modifiers::NONE);
+    assert!(h.app.tool.is_some(), "F7 chạy kiểm tra");
+    h.run_until(|a| a.tool.is_none());
+    h.frame(vec![]);
+    let report = h.app.report.as_ref().expect("có cửa sổ lỗi");
+    assert!(report.in_doc);
+    assert_eq!(
+        (report.diag.location.line, report.diag.location.column),
+        (3, 14)
+    );
+    assert!(report.diag.message.contains("chữ số 0"));
+    assert!(h.app.status.error);
+    assert_eq!(h.selected_path(), "$.b.c", "cây nhảy tới nút lỗi");
+    h.press(Key::Escape, Modifiers::NONE);
+    assert!(h.app.report.is_none(), "Esc đóng cửa sổ lỗi");
+}
+
+#[test]
+fn export_pretty_and_compact_write_files() {
+    use jv_core::format::{Indent, Style};
+    let mut h = Harness::with_json(r#"{ "a" : [ 1 , "x" ] }"#);
+    let dir = tempfile::tempdir().unwrap();
+    let pretty = dir.path().join("p.json");
+    h.app.start_tool(
+        Some((pretty.clone(), Style::Pretty(Indent::Spaces(2)))),
+        || {},
+    );
+    h.run_until(|a| a.tool.is_none());
+    assert_eq!(
+        std::fs::read_to_string(&pretty).unwrap(),
+        "{\n  \"a\": [\n    1,\n    \"x\"\n  ]\n}\n"
+    );
+    assert!(
+        h.app.status.text.contains("Đã xuất"),
+        "{}",
+        h.app.status.text
+    );
+
+    let compact = dir.path().join("c.json");
+    h.app
+        .start_tool(Some((compact.clone(), Style::Compact)), || {});
+    h.run_until(|a| a.tool.is_none());
+    assert_eq!(
+        std::fs::read_to_string(&compact).unwrap(),
+        r#"{"a":[1,"x"]}"#
+    );
+}
+
+#[test]
+fn export_of_invalid_json_leaves_no_file() {
+    use jv_core::format::Style;
+    let mut h = Harness::with_json(r#"{"x": [1, 2, ]}"#);
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("c.json");
+    h.app.start_tool(Some((out.clone(), Style::Compact)), || {});
+    h.run_until(|a| a.tool.is_none());
+    assert!(h.app.report.is_some());
+    assert!(!out.exists());
+    assert_eq!(
+        std::fs::read_dir(dir.path()).unwrap().count(),
+        0,
+        "không còn file tạm"
+    );
+}
+
+#[test]
+fn opening_file_that_fails_at_first_level_shows_error_window() {
+    let mut h = Harness::empty();
+    let bad = temp_json(b"[1, 2, ]");
+    h.app.open(bad.path().to_path_buf(), || {});
+    h.run_until(|a| a.loading.is_none());
+    assert!(h.app.doc.is_none());
+    let report = h.app.report.as_ref().expect("có cửa sổ lỗi");
+    assert_eq!(report.diag.location.column, 8);
+    assert!(report.file.ends_with(".json"));
+}
+
+#[test]
+fn tool_commands_need_an_open_document() {
+    let h = Harness::empty();
+    assert!(!crate::command::Command::Check.enabled(&h.app));
 }

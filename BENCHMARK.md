@@ -89,3 +89,24 @@ File `mixed.json` 1,00 GiB, 17.989.893 container, mảng `data` 71.559.563 phầ
 
 Ảnh chụp: `docs/gui-dieu-huong.png`, `docs/gui-tim-kiem.png`. Khi page cache nguội (đọc từ đĩa)
 thời gian mở tăng theo tốc độ đĩa (đo được 6,5 s trên máy ảo này).
+
+## Kiểm tra cấu trúc, thu gọn, định dạng đẹp (release, page cache nóng, máy ảo 4 nhân dùng chung)
+
+| Thao tác | File | Thời gian | Tốc độ |
+|---|---|---:|---:|
+| `check` | `mixed` 1,00 GiB (116 triệu giá trị, sâu 100.001) | 2,83–3,38 s | 303–362 MiB/s |
+| `check` | `wide` 256 MiB (32,7 triệu giá trị) | 0,67–0,79 s | 325–381 MiB/s |
+| `compact` → stdout | `mixed` 1,00 GiB | 4,09–4,24 s | ~245 MiB/s |
+| `compact` → stdout | `wide` 256 MiB | 1,12–1,53 s | 170–230 MiB/s |
+| `pretty` (2 dấu cách) → file | `wide` 256 MiB → 393 MiB | 1,17–1,44 s | 180–220 MiB/s |
+
+- `check` chậm hơn lập chỉ mục (~2 lần số lệnh máy theo callgrind: 540 triệu so với 250 triệu cho
+  16 MiB) vì kiểm tra từng token: chuỗi, escape, UTF-8, số, literal, dấu phẩy, dấu hai chấm.
+- Tối ưu đã làm (đo bằng callgrind): kiểm tra chuỗi một lượt thay vì hai, đường nhanh SWAR xét 8 byte
+  một lần (byte UTF-8 có dấu cũng đi đường nhanh, UTF-8 kiểm tra một lần ở cuối chuỗi), không tạo
+  sẵn đối tượng lỗi, bỏ qua `skip_ws` khi không có khoảng trắng: −20% số lệnh.
+- `pretty` của file `mixed` ra 21,8 GB vì chuỗi lồng 100.000 cấp (thụt lề tăng theo bình phương độ sâu).
+- Đúng đắn: đối chiếu ngẫu nhiên với `serde_json` trên 281.769 mẫu (JSON hợp lệ bị sửa ngẫu nhiên và
+  ghép mảnh ngẫu nhiên): 0 khác biệt về hợp lệ/không hợp lệ; với mẫu hợp lệ, kết quả compact và
+  pretty parse ra đúng giá trị gốc và `compact(pretty(x)) == compact(x)`. Bỏ qua 18.231 mẫu chứa
+  `\uD800` lẻ hoặc số vượt `f64` (ngữ pháp đúng, `serde_json` từ chối vì lý do giá trị).

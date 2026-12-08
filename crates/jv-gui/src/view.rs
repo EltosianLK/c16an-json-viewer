@@ -44,7 +44,7 @@ impl JvApp {
         self.update_title(&ctx);
         Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         Panel::top("toolbar").show(ui, |ui| self.toolbar(ui, &pal));
-        if self.loading.is_some() || self.search.job.is_some() {
+        if self.loading.is_some() || self.search.job.is_some() || self.tool.is_some() {
             Panel::top("progress").show(ui, |ui| self.progress(ui));
         }
         Panel::bottom("status").show(ui, |ui| self.status_bar(ui, &pal));
@@ -63,6 +63,7 @@ impl JvApp {
             }
         });
         self.shortcuts_window(&ctx);
+        self.error_window(&ctx, &pal);
         drop_overlay(&ctx);
     }
 
@@ -126,6 +127,9 @@ impl JvApp {
         }
         if let Some((job, _)) = &self.search.job {
             cancel |= progress_row(ui, job);
+        }
+        if let Some(tool) = &self.tool {
+            cancel |= progress_row(ui, &tool.job);
         }
         if cancel {
             self.cancel_jobs();

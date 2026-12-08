@@ -5,13 +5,17 @@
 #![warn(missing_docs)]
 
 pub mod error;
+pub mod format;
 pub mod index;
+pub mod location;
 pub mod navigator;
 pub mod path;
 pub mod preview;
+mod progress;
 pub mod scan;
 pub mod search;
 pub mod source;
+mod token;
 pub mod tree;
 
 pub use error::{JvError, Result};

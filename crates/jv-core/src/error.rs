@@ -68,6 +68,30 @@ pub enum JvError {
         expected: &'static str,
     },
 
+    /// Vi phạm ngữ pháp JSON (RFC 8259) phát hiện khi kiểm tra chặt chẽ.
+    #[error("JSON không hợp lệ tại offset {offset}: {reason}")]
+    Invalid {
+        /// Offset byte gây lỗi.
+        offset: u64,
+        /// Mô tả lỗi.
+        reason: &'static str,
+    },
+
+    /// Không ghi được dữ liệu đầu ra (đĩa đầy, mất quyền ghi…).
+    #[error("không ghi được dữ liệu đầu ra: {source}")]
+    Output {
+        /// Lỗi I/O gốc.
+        #[source]
+        source: std::io::Error,
+    },
+
+    /// File đầu ra trùng file đầu vào (đang được đọc bằng mmap).
+    #[error("file đầu ra trùng file đầu vào: {path}")]
+    SameFile {
+        /// Đường dẫn bị trùng.
+        path: PathBuf,
+    },
+
     /// Tác vụ bị người dùng huỷ.
     #[error("đã huỷ")]
     Cancelled,
@@ -98,10 +122,13 @@ impl JvError {
             | Self::MismatchedBracket { offset }
             | Self::Unclosed { offset }
             | Self::TrailingData { offset }
-            | Self::Syntax { offset, .. } => Some(*offset),
+            | Self::Syntax { offset, .. }
+            | Self::Invalid { offset, .. } => Some(*offset),
             Self::Io { .. }
             | Self::EmptyFile
             | Self::NoRootValue
+            | Self::Output { .. }
+            | Self::SameFile { .. }
             | Self::Cancelled
             | Self::InvalidPath { .. }
             | Self::PathNotFound { .. } => None,

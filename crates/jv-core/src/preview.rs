@@ -3,11 +3,19 @@
 //! Mọi hàm đều đọc một lượng byte có giới hạn: chuỗi 100 MB không bao giờ bị
 //! decode toàn bộ chỉ để xem trước.
 
+use std::io::{self, Write};
+use std::sync::atomic::AtomicBool;
+
+use crate::format::{self, Indent, Style};
 use crate::index::Span;
 use crate::navigator::{ChildEntry, Navigator};
 use crate::path::decode_string;
 use crate::scan::ValueKind;
 use crate::Config;
+
+/// Kết quả pretty-print của panel chi tiết dài tối đa bằng ngần này lần giá trị gốc
+/// (giá trị lồng rất sâu sinh thụt lề khổng lồ → hiển thị raw thay vì treo UI).
+const PRETTY_GROWTH_LIMIT: u64 = 4;
 
 /// Số byte thô tối đa mỗi ký tự hiển thị có thể chiếm (escape `\uXXXX` = 6 byte).
 const MAX_BYTES_PER_CHAR: usize = 6;
@@ -44,8 +52,9 @@ pub struct Detail {
     pub note: Option<String>,
 }
 
-/// Giá trị ≤ `cfg.detail_max_bytes` → pretty-print; lớn hơn → `cfg.detail_raw_bytes`
-/// byte raw đầu tiên + thông báo kích thước. Lỗi cú pháp → raw + thông báo lỗi.
+/// Giá trị ≤ `cfg.detail_max_bytes` → pretty-print (giữ nguyên thứ tự khoá và cách viết
+/// số/chuỗi gốc); lớn hơn → `cfg.detail_raw_bytes` byte raw đầu tiên + thông báo kích
+/// thước. Lỗi cú pháp hoặc kết quả quá dài → raw + thông báo.
 pub fn detail(bytes: &[u8], value: Span, cfg: &Config) -> Detail {
     let raw = slice(bytes, value);
     if value.len() > cfg.detail_max_bytes {
@@ -59,14 +68,53 @@ pub fn detail(bytes: &[u8], value: Span, cfg: &Config) -> Detail {
             )),
         };
     }
-    match serde_json::from_slice::<serde_json::Value>(raw)
-        .and_then(|v| serde_json::to_string_pretty(&v))
+    let limit = cfg.detail_max_bytes.saturating_mul(PRETTY_GROWTH_LIMIT);
+    let mut out = Limited::new(limit);
+    let style = Style::Pretty(Indent::Spaces(2));
+    let note = match format::write_formatted(raw, style, &mut out, &|_| {}, &AtomicBool::new(false))
     {
-        Ok(text) => Detail { text, note: None },
-        Err(e) => Detail {
-            text: String::from_utf8_lossy(raw).into_owned(),
-            note: Some(format!("Không pretty-print được ({e}); hiển thị raw.")),
-        },
+        Ok(_) => {
+            let text = String::from_utf8_lossy(out.buf.trim_ascii_end()).into_owned();
+            return Detail { text, note: None };
+        }
+        Err(crate::JvError::Output { .. }) => {
+            "Giá trị lồng quá sâu để định dạng đẹp; hiển thị raw.".to_string()
+        }
+        Err(_) => "Giá trị này không phải JSON hợp lệ; hiển thị raw. Nhấn F7 để xem dòng, cột lỗi."
+            .to_string(),
+    };
+    Detail {
+        text: String::from_utf8_lossy(raw).into_owned(),
+        note: Some(note),
+    }
+}
+
+/// Bộ đệm ghi có giới hạn: vượt `limit` byte thì báo lỗi để dừng sớm.
+struct Limited {
+    buf: Vec<u8>,
+    limit: u64,
+}
+
+impl Limited {
+    fn new(limit: u64) -> Self {
+        Self {
+            buf: Vec::new(),
+            limit,
+        }
+    }
+}
+
+impl Write for Limited {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        if (self.buf.len() + data.len()) as u64 > self.limit {
+            return Err(io::Error::other("vượt giới hạn hiển thị"));
+        }
+        self.buf.extend_from_slice(data);
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
     }
 }
 
@@ -289,17 +337,22 @@ mod tests {
         let s = br#"{"a" 1}"#;
         let d = detail(s, span_of(s), &Config::default());
         assert_eq!(d.text, r#"{"a" 1}"#);
-        assert!(d.note.unwrap().contains("raw"));
+        assert!(d.note.unwrap().contains("F7"));
+    }
+
+    #[test]
+    fn detail_keeps_key_order_and_raw_numbers() {
+        let s = br#"{"z":1.50,"a":"\u00e9"}"#;
+        let d = detail(s, span_of(s), &Config::default());
+        assert_eq!(d.text, "{\n  \"z\": 1.50,\n  \"a\": \"\\u00e9\"\n}");
     }
 
     #[test]
     fn detail_of_too_deep_value_does_not_overflow() {
-        let s = format!("{}{}", "[".repeat(10_000), "]".repeat(10_000));
+        let s = format!("{}1{}", "[".repeat(10_000), "]".repeat(10_000));
         let d = detail(s.as_bytes(), span_of(s.as_bytes()), &Config::default());
-        assert!(
-            d.note.is_some(),
-            "serde_json giới hạn độ sâu → hiển thị raw"
-        );
+        assert_eq!(d.text, s, "thụt lề quá dài → hiển thị raw");
+        assert!(d.note.unwrap().contains("lồng quá sâu"));
     }
 
     #[test]

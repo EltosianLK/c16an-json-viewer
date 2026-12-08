@@ -4,9 +4,10 @@
 //! nó chỉ theo dõi chuỗi, dấu ngoặc và dấu phẩy để đạt tốc độ tối đa.
 //! Lỗi cú pháp cục bộ được Navigator báo khi bung nút.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 
 use crate::error::{JvError, Result};
+use crate::progress::Ticker;
 use crate::scan::{scalar_end, skip_ws, string_end, value_kind, ValueKind};
 use crate::Config;
 
@@ -181,39 +182,6 @@ struct Frame {
     idx: usize,
     commas: u64,
     nonempty: bool,
-}
-
-/// Báo tiến độ và kiểm tra huỷ theo chu kỳ byte.
-struct Ticker<'a> {
-    next: usize,
-    interval: usize,
-    progress: &'a dyn Fn(u64),
-    cancel: &'a AtomicBool,
-}
-
-impl<'a> Ticker<'a> {
-    fn new(start: usize, interval: u64, progress: &'a dyn Fn(u64), cancel: &'a AtomicBool) -> Self {
-        let interval = usize::try_from(interval.max(1)).unwrap_or(usize::MAX);
-        Self {
-            next: start.saturating_add(interval),
-            interval,
-            progress,
-            cancel,
-        }
-    }
-
-    #[inline]
-    fn tick(&mut self, pos: usize) -> Result<()> {
-        if pos < self.next {
-            return Ok(());
-        }
-        self.next = pos.saturating_add(self.interval);
-        (self.progress)(pos as u64);
-        if self.cancel.load(Ordering::Relaxed) {
-            return Err(JvError::Cancelled);
-        }
-        Ok(())
-    }
 }
 
 /// Bảng tra: `true` với byte mang cấu trúc (`"` `{` `[` `}` `]` `,`).

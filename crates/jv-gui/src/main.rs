@@ -13,6 +13,7 @@ mod console;
 mod document;
 mod job;
 mod theme;
+mod tools;
 #[cfg(test)]
 mod ui_tests;
 mod view;

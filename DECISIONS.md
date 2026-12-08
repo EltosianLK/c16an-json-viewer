@@ -202,3 +202,21 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     khoản/QR ngân hàng (dù ở README hay trong mã nguồn) đều lộ. Menu Trợ giúp → "Mời tác giả ly
     cafe" chỉ mở `DONATE_URL` (trang MoMo) bằng trình duyệt qua `ctx.open_url`; không thêm cửa sổ
     hay ảnh nhúng nào (KISS).
+70. **Kiểm tra cấu trúc là một bộ duyệt riêng, không sửa bộ lập chỉ mục**: index giữ nguyên tốc độ
+    (~600 MiB/s) để mở file nhanh; kiểm tra chặt chẽ RFC 8259 chạy khi người dùng yêu cầu (F7, menu
+    Công cụ, lệnh `check`). Bộ duyệt là máy trạng thái lặp + ngăn xếp tường minh (không đệ quy,
+    100.000 cấp vẫn an toàn), dừng ở lỗi đầu tiên (Fail Fast) với offset chính xác.
+71. **Một bộ duyệt cho kiểm tra, compact và pretty (DRY)**: `format::Walker` phát token qua trait
+    `Emit`; `Discard` (chỉ kiểm tra), `Compact`, `Pretty` là ba cách nhận token. Ghi ra file và kiểm tra
+    xảy ra trong cùng một lượt; token được chép nguyên văn từ file nên số và chuỗi giữ cách viết gốc.
+72. **Kiểm tra theo ngữ pháp, không theo giá trị**: `1e999` và `\uD800` lẻ hợp lệ theo ngữ pháp RFC 8259
+    nên không báo lỗi (khác `serde_json`, vốn giới hạn theo `f64` và từ chối surrogate lẻ).
+73. **Ghi file an toàn**: `format_to_file` ghi vào `<out>.part`, đổi tên khi thành công, xoá file
+    tạm khi lỗi/huỷ; `ensure_distinct` từ chối ghi đè lên file đầu vào (đang được mmap).
+74. **Báo lỗi bằng dòng/cột + đoạn trích (`location::Diagnostic`)**, tính ở luồng nền ngay khi có
+    lỗi (đếm dòng bằng vòng lặp đơn giản được vector hoá, chỉ chạy một lần). Dùng chung cho CLI
+    (`check`, `index`, `get`) và GUI (cửa sổ lỗi, mở file hỏng). GUI nạp sẵn đường tới nút lỗi ở luồng
+    nền (`warm_path`) để nhảy tới không làm khựng giao diện.
+75. **Panel chi tiết dùng bộ định dạng mới thay cho `serde_json::to_string_pretty`**: bản cũ sắp xếp
+    lại khoá theo bảng chữ cái (hiển thị sai so với file) và đổi cách viết số. Kết quả giới hạn 4 lần
+    kích thước giá trị gốc; vượt (lồng quá sâu) thì hiện raw.

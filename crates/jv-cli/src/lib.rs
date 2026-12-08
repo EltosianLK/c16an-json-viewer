@@ -1,8 +1,10 @@
-//! Lệnh dòng lệnh: lập chỉ mục, lấy giá trị theo đường dẫn, sinh dữ liệu test.
+//! Lệnh dòng lệnh: lập chỉ mục, lấy giá trị theo đường dẫn, kiểm tra cấu trúc,
+//! thu gọn / định dạng đẹp, sinh dữ liệu test.
 //!
 //! Dùng chung cho binary `jv-cli` và chế độ dòng lệnh của `c16an-json-viewer`.
 
 mod gen;
+mod tools;
 
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
@@ -15,12 +17,13 @@ use std::time::Instant;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
+use jv_core::format::Style;
 use jv_core::preview::{group_digits as group, human_size as human};
 use jv_core::{path, Config, FileSource, Navigator, StructuralIndex};
 
 use gen::{GenOptions, Shape};
 
-const MIB: u64 = 1 << 20;
+pub(crate) const MIB: u64 = 1 << 20;
 /// Chuỗi đơn lớn nhất trong hình dạng `mixed` (byte).
 const BIG_STRING_MAX: u64 = 100 * MIB;
 
@@ -48,6 +51,33 @@ enum Cmd {
         #[arg(short, long)]
         verbose: bool,
     },
+    /// Kiểm tra cấu trúc JSON chặt chẽ (RFC 8259); sai thì in dòng/cột và chỉ chỗ lỗi.
+    Check {
+        /// File JSON.
+        file: PathBuf,
+    },
+    /// Thu gọn JSON (bỏ mọi khoảng trắng thừa). Không có `-o` thì in ra stdout.
+    Compact {
+        /// File JSON.
+        file: PathBuf,
+        /// File đầu ra.
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
+    /// Định dạng đẹp JSON (mỗi phần tử một dòng, thụt lề). Không có `-o` thì in ra stdout.
+    Pretty {
+        /// File JSON.
+        file: PathBuf,
+        /// File đầu ra.
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        /// Số dấu cách mỗi cấp thụt lề.
+        #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(0..=16))]
+        indent: u8,
+        /// Thụt lề bằng tab thay cho dấu cách.
+        #[arg(long)]
+        tab: bool,
+    },
     /// Sinh file JSON test.
     Gen {
         /// File đầu ra.
@@ -67,9 +97,12 @@ enum Cmd {
 /// Tham số đầu tiên là lệnh CLI (hoặc cờ trợ giúp/phiên bản) chứ không phải đường dẫn file.
 /// Dùng để `c16an-json-viewer` chọn chế độ: có lệnh → CLI, còn lại → giao diện.
 pub fn is_cli_invocation(first_arg: &OsStr) -> bool {
-    const ARGS: [&str; 8] = [
+    const ARGS: [&str; 11] = [
         "index",
         "get",
+        "check",
+        "compact",
+        "pretty",
         "gen",
         "help",
         "-h",
@@ -90,6 +123,17 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
             path,
             verbose,
         } => cmd_get(&file, &path, verbose),
+        Cmd::Check { file } => tools::cmd_check(&file),
+        Cmd::Compact { file, out } => tools::cmd_format(&file, out.as_deref(), Style::Compact),
+        Cmd::Pretty {
+            file,
+            out,
+            indent,
+            tab,
+        } => {
+            let style = Style::Pretty(tools::indent(indent, tab));
+            tools::cmd_format(&file, out.as_deref(), style)
+        }
         Cmd::Gen {
             out,
             size_mb,
@@ -106,23 +150,38 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
     }
 }
 
-/// Mở file + lập chỉ mục, in tiến độ ra stderr. Trả kèm số giây lập chỉ mục.
-fn open_and_index(path: &Path) -> anyhow::Result<(FileSource, StructuralIndex, f64)> {
-    let src = FileSource::open(path)?;
-    let len = src.len();
+/// Chạy `work(progress)`; nếu stderr là terminal thì in "`label` NN%" tại chỗ.
+/// Trả kết quả kèm số giây đã chạy.
+pub(crate) fn with_progress<T>(
+    label: &str,
+    len: u64,
+    work: impl FnOnce(&dyn Fn(u64)) -> T,
+) -> (T, f64) {
     let tty = std::io::stderr().is_terminal();
-    let started = Instant::now();
     let progress = |pos: u64| {
         if tty {
-            eprint!("\rĐang lập chỉ mục {:>3}%", pos * 100 / len.max(1));
+            eprint!("\r{label} {:>3}%", pos * 100 / len.max(1));
         }
     };
-    let built = StructuralIndex::build(src.bytes(), &progress, &AtomicBool::new(false));
+    let started = Instant::now();
+    let result = work(&progress);
     let secs = started.elapsed().as_secs_f64();
     if tty {
         eprint!("\r\x1b[2K");
     }
-    let idx = built.with_context(|| format!("lập chỉ mục {} thất bại", path.display()))?;
+    (result, secs)
+}
+
+/// Mở file + lập chỉ mục, in tiến độ ra stderr. Trả kèm số giây lập chỉ mục.
+/// Lỗi dữ liệu được giải thích kèm dòng/cột như lệnh `check`.
+fn open_and_index(path: &Path) -> anyhow::Result<(FileSource, StructuralIndex, f64)> {
+    let src = FileSource::open(path)?;
+    let (built, secs) = with_progress("Đang lập chỉ mục", src.len(), |p| {
+        StructuralIndex::build(src.bytes(), p, &AtomicBool::new(false))
+    });
+    let idx = built
+        .map_err(|e| tools::explain(e, src.bytes()))
+        .with_context(|| format!("lập chỉ mục {} thất bại", path.display()))?;
     Ok((src, idx, secs))
 }
 
@@ -197,7 +256,9 @@ mod tests {
 
     #[test]
     fn cli_invocation_is_detected_only_for_commands() {
-        for a in ["index", "get", "gen", "--help", "-V"] {
+        for a in [
+            "index", "get", "check", "compact", "pretty", "gen", "--help", "-V",
+        ] {
             assert!(is_cli_invocation(OsStr::new(a)), "{a}");
         }
         for a in ["data.json", "D:\\du lieu\\get.json", "", "INDEX"] {
