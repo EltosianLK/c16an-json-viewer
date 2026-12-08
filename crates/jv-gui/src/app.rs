@@ -9,6 +9,7 @@ use jv_core::preview::{group_digits, human_size};
 use jv_core::search::{find_wrapping, DEFAULT_CHUNK};
 use jv_core::{Config, FileSource, JvError, StructuralIndex};
 
+use crate::command::Command;
 use crate::document::Document;
 use crate::job::Job;
 
@@ -58,6 +59,10 @@ pub struct JvApp {
     pub viewport_rows: (usize, usize),
     /// Tiêu đề cửa sổ hiện tại.
     pub title: String,
+    /// Đang mở bảng phím tắt.
+    pub show_shortcuts: bool,
+    /// Logo c16an (nạp lần đầu khi cần vẽ).
+    pub logo: Option<egui::TextureHandle>,
 }
 
 impl JvApp {
@@ -75,6 +80,8 @@ impl JvApp {
             focus_search: false,
             viewport_rows: (0, 30),
             title: String::new(),
+            show_shortcuts: false,
+            logo: None,
         }
     }
 
@@ -103,7 +110,7 @@ impl JvApp {
             _ => doc.selected_offset(),
         };
         let nav = doc.tree().shared_navigator();
-        let label = format!("Đang tìm \"{query}\"");
+        let label = format!("Đang tìm “{query}”");
         let needle = query.clone().into_bytes();
         let job = Job::spawn(label, doc.len(), notify, move |progress, cancel| {
             let hit = find_wrapping(nav.bytes(), &needle, from, DEFAULT_CHUNK, progress, cancel)?;
@@ -172,13 +179,13 @@ impl JvApp {
         match result.and_then(|hit| hit.map(|off| doc.reveal(off).map(|_| off)).transpose()) {
             Ok(Some(offset)) => {
                 let msg = format!(
-                    "Tìm thấy \"{query}\" tại offset {offset} · {}",
+                    "Tìm thấy “{query}” tại offset {offset} · {}",
                     doc.selected_path()
                 );
                 self.search.last = Some((query, offset));
                 self.set_status(&msg, false);
             }
-            Ok(None) => self.set_status(&format!("Không tìm thấy \"{query}\"."), true),
+            Ok(None) => self.set_status(&format!("Không tìm thấy “{query}”."), true),
             Err(JvError::Cancelled) => self.set_status("Đã huỷ tìm kiếm.", false),
             Err(e) => self.set_status(&format!("Lỗi: {e}"), true),
         }
@@ -234,18 +241,14 @@ impl JvApp {
         }
         let typing = ctx.memory(|m| m.focused().is_some());
         let keys = ctx.input_mut(|i| Keys::read(i, typing));
-        if keys.open {
-            self.open_dialog(ctx);
-        }
-        if keys.find {
-            self.focus_search = true;
-        }
-        if keys.find_next {
-            let repaint = ctx.clone();
-            self.start_search(move || repaint.request_repaint());
-        }
-        if keys.copy {
-            self.copy_path(ctx);
+        let commands = [
+            (keys.open, Command::Open),
+            (keys.find, Command::Find),
+            (keys.find_next, Command::FindNext),
+            (keys.copy, Command::CopyPath),
+        ];
+        for (_, cmd) in commands.into_iter().filter(|(pressed, _)| *pressed) {
+            self.run(cmd, ctx);
         }
         if let Err(e) = self.navigate(&keys) {
             self.set_status(&format!("Lỗi: {e}"), true);

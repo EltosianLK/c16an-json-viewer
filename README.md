@@ -11,15 +11,17 @@
 - **Cuộn ảo hoá**: chỉ vẽ các dòng đang thấy.
 - **Tìm kiếm ở luồng nền**, tự bung tới đúng nút; copy đường dẫn JSONPath dùng được ngay với `jv-cli get`.
 
+![Màn hình chào](docs/gui-man-hinh-chao.png)
 ![Điều hướng cây](docs/gui-dieu-huong.png)
 ![Tìm kiếm và reveal](docs/gui-tim-kiem.png)
+![Giao diện sáng](docs/gui-giao-dien-sang.png)
 
 ## Cấu trúc
 
 | Crate | Vai trò |
 |---|---|
 | `crates/jv-core` | Toàn bộ logic, không phụ thuộc GUI: `source` (mmap, BOM), `scan`, `index` (StructuralIndex), `navigator` (duyệt con + checkpoint), `tree` (TreeModel, nhóm dải, reveal), `path` (JSONPath), `preview`, `search`. |
-| `crates/jv-gui` | Lớp giao diện mỏng (eframe/egui): `job` (luồng nền), `document`, `app` (hành động, phím tắt), `view` (vẽ). |
+| `crates/jv-gui` | Lớp giao diện mỏng (eframe/egui): `job` (luồng nền), `document`, `app` (trạng thái), `command` (lệnh chung cho menu/phím tắt/nút), `theme` (màu c16an sáng/tối), `view` (bố cục, cây, chi tiết), `chrome` (menu, màn hình chào, bảng phím tắt). |
 | `crates/jv-cli` | Các lệnh `index`, `get`, `gen`. |
 
 Các quyết định thiết kế ghi trong [`DECISIONS.md`](DECISIONS.md); số đo hiệu năng ghi trong
@@ -63,7 +65,8 @@ cargo test --release -- --ignored --nocapture   # test nặng: file sparse > 4 G
 jv-gui [file.json]
 ```
 
-Có thể mở file bằng nút **Mở file**, bằng `Ctrl+O`, hoặc kéo-thả file vào cửa sổ. Trong lúc lập chỉ
+Có thể mở file bằng nút **Mở file…** trên màn hình chào, menu **Tệp → Mở file…**, `Ctrl+O`, hoặc
+kéo-thả file vào cửa sổ (khi kéo qua sẽ hiện khung "Thả file để mở"). Trong lúc lập chỉ
 mục, thanh tiến độ hiển thị %, MB/s và có nút huỷ; cửa sổ vẫn phản hồi bình thường. Nếu mở file mới
 khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 
@@ -78,9 +81,19 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 | `Ctrl+F` | Đưa con trỏ vào ô tìm kiếm (`Enter` để tìm) |
 | `F3` | Tìm tiếp; hết file thì quay vòng về đầu |
 | `Ctrl+C` | Copy JSONPath của nút đang chọn |
+| `Ctrl +` / `Ctrl −` / `Ctrl+0` | Phóng to / thu nhỏ / cỡ mặc định |
+| Nhấp chuột | Chọn dòng (bấm ở bất kỳ đâu trên dòng); nhấp mũi tên hoặc nhấp đúp để bung/thu |
+
+Thanh menu:
+- **Tệp**: Mở file…, Thoát.
+- **Sửa**: Tìm…, Tìm tiếp, Copy đường dẫn, Copy giá trị.
+- **Xem**: Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
+- **Trợ giúp**: bảng phím tắt.
+
+Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm xám.
 
 Panel bên phải hiển thị đường dẫn, kiểu và kích thước của nút đang chọn. Giá trị ≤ 1 MB được
-pretty-print; giá trị lớn hơn chỉ hiện 64 KB raw đầu tiên. Nút **Copy value** copy giá trị raw, tối
+pretty-print; giá trị lớn hơn chỉ hiện 64 KB raw đầu tiên. Nút **Copy giá trị** copy giá trị raw, tối
 đa 16 MB.
 
 ## Dùng CLI

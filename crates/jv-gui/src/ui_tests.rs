@@ -272,3 +272,80 @@ fn running_search_job_survives_frames_until_done() {
         h.app.status.text
     );
 }
+
+impl Harness {
+    /// Nhấp chuột trái tại `pos` (nhấn ở frame này, nhả ở frame sau).
+    fn click(&mut self, pos: Pos2) {
+        let button = |pressed| Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        self.frame(vec![Event::PointerMoved(pos), button(true)]);
+        self.frame(vec![button(false)]);
+    }
+}
+
+#[test]
+fn welcome_screen_offers_open_and_shortcuts() {
+    let mut h = Harness::empty();
+    h.frame(vec![]);
+    assert!(h.app.logo.is_some(), "màn hình chào nạp logo");
+    assert!(!crate::command::Command::CopyPath.enabled(&h.app));
+    assert!(!crate::command::Command::FindNext.enabled(&h.app));
+    h.app
+        .run(crate::command::Command::ShowShortcuts, &h.ctx.clone());
+    h.frame(vec![]);
+    assert!(h.app.show_shortcuts);
+    h.press(Key::Escape, Modifiers::NONE);
+    assert!(!h.app.show_shortcuts, "Esc đóng bảng phím tắt");
+}
+
+#[test]
+fn clicking_anywhere_on_a_row_selects_it() {
+    let mut h = Harness::with_json(r#"{"a":1,"b":[1,2],"c":"x"}"#);
+    h.frame(vec![]);
+    // Nhấp xa bên phải phần chữ: cả dòng là vùng bấm.
+    let hit = (0..760)
+        .step_by(4)
+        .map(|y| Pos2::new(600.0, y as f32))
+        .find(|&pos| {
+            h.click(pos);
+            h.selected_path() != "$"
+        });
+    assert!(hit.is_some(), "không dòng nào nhận click");
+    assert_eq!(h.selected_path(), "$.a", "dòng đầu tiên dưới gốc");
+}
+
+#[test]
+fn collapse_all_returns_to_root() {
+    let mut h = Harness::with_json(r#"{"a":{"b":[1,2,3]}}"#);
+    for key in [Key::ArrowDown, Key::ArrowRight, Key::ArrowDown] {
+        h.press(key, Modifiers::NONE);
+    }
+    assert_eq!(h.selected_path(), "$.a.b");
+    h.app
+        .run(crate::command::Command::CollapseAll, &h.ctx.clone());
+    h.frame(vec![]);
+    assert_eq!(h.selected_path(), "$");
+    assert_eq!(h.app.doc.as_mut().unwrap().rows().len(), 1);
+}
+
+#[test]
+fn theme_command_switches_visuals() {
+    let mut h = Harness::with_json("[1]");
+    crate::theme::install(&h.ctx);
+    h.app.run(
+        crate::command::Command::SetTheme(egui::Theme::Light),
+        &h.ctx.clone(),
+    );
+    h.frame(vec![]);
+    assert_eq!(h.ctx.theme(), egui::Theme::Light);
+    h.app.run(
+        crate::command::Command::SetTheme(egui::Theme::Dark),
+        &h.ctx.clone(),
+    );
+    h.frame(vec![]);
+    assert_eq!(h.ctx.theme(), egui::Theme::Dark);
+}

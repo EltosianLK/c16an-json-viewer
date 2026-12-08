@@ -135,6 +135,12 @@ impl Document {
         Ok(id)
     }
 
+    /// Thu gọn gốc, chọn và cuộn về gốc (nút con giữ trạng thái bung cho lần bung sau).
+    pub fn collapse_all(&mut self) {
+        self.tree.collapse(TreeModel::ROOT);
+        self.select_row(0);
+    }
+
     /// JSONPath của nút đang chọn.
     pub fn selected_path(&self) -> String {
         self.tree.path_of(self.selected)

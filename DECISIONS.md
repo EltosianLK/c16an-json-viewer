@@ -164,3 +164,25 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
       trí. Có test kiểm tra PNG decode được.
     - Toolbar hiển thị chữ "c16an" theo bản nền tối của logo ("c16" trắng, "an" cam), vẽ bằng
       `RichText` nên không cần thêm thư viện tải ảnh.
+
+## Tối ưu giao diện (sau M7)
+
+60. **Khung ứng dụng**: thanh menu (Tệp, Sửa, Xem, Trợ giúp), toolbar gồm logo, thông tin file và ô
+    tìm kiếm, panel chi tiết bên phải, thanh trạng thái (thông báo bên trái, số dòng bên phải).
+    Bố cục theo mẫu "app shell" cho công cụ xem dữ liệu: dày thông tin, viền 1px, ưu tiên bàn phím.
+61. **Lệnh dùng chung (`command.rs`)**: menu, phím tắt và nút cùng gọi `JvApp::run(Command)`.
+    `Command::enabled` quyết định mục menu có bị làm xám hay không. Bảng phím tắt `SHORTCUTS` là
+    nguồn duy nhất cho bảng hiển thị.
+62. **Màu (`theme.rs`)**: nền slate trung tính, màu nhấn cam c16an cho chọn, rê và focus. Có hai
+    bảng màu tối/sáng, mặc định theo hệ điều hành. Test tự động kiểm mọi màu chữ đạt tương phản
+    WCAG AA (≥ 4,5:1) trên nền panel và nền ô nhập.
+63. **Dòng cây bấm được cả chiều ngang**: nhấp bất kỳ đâu trên dòng để chọn; nhấp mũi tên hoặc
+    nhấp đúp để bung/thu. Dòng đang chọn có nền cam nhạt và vạch cam bên trái; rê chuột có nền
+    nhạt. Nhãn không chọn được chữ nên không "giành" click của dòng.
+64. **Màn hình chào**: logo, tên ứng dụng, nút "Mở file…" màu cam (chữ navy, tương phản 5,9:1),
+    gợi ý kéo-thả và liên kết bảng phím tắt. Khi kéo file qua cửa sổ có lớp phủ "Thả file để mở".
+65. **Không thêm "Tìm trước" (Shift+F3)**: cần tìm ngược trong core, để dành khi có nhu cầu (YAGNI).
+66. **Icon file .exe**: thư mục `icon/` chứa `c16an.svg` (nguồn), `c16an.ico` (16–256 px, render
+    bằng Chromium) và `c16an-256.png` (icon cửa sổ và logo màn hình chào). `build.rs` của jv-gui
+    và jv-cli dùng chung `icon/windows_icon.rs` để nhúng `.ico` khi build cho Windows (crate
+    `winresource`); target khác thì không làm gì.

@@ -1,29 +1,26 @@
-//! Phần vẽ giao diện (lớp mỏng): thanh công cụ, tiến độ, cây ảo hoá, panel chi tiết, trạng thái.
+//! Phần vẽ giao diện (lớp mỏng): bố cục, thanh công cụ, tiến độ, cây ảo hoá, panel chi tiết,
+//! thanh trạng thái. Menu, màn hình chào, lớp phủ kéo-thả nằm ở `chrome.rs`.
 
 use eframe::egui::{
-    self, Align, CentralPanel, Color32, Key, Label, Layout, Panel, ProgressBar, RichText,
-    ScrollArea, Sense, TextEdit, Ui, ViewportCommand,
+    self, Align, Button, CentralPanel, Color32, Key, Label, Layout, Panel, ProgressBar, Rect,
+    RichText, ScrollArea, Sense, Stroke, TextEdit, Ui, UiBuilder, ViewportCommand,
 };
 use jv_core::preview::{group_digits, human_size};
 use jv_core::{NodeId, RowKind, TreeModel, ValueKind};
 
 use crate::app::{file_name, JvApp, APP_NAME};
+use crate::command::Command;
 use crate::job::Job;
+use crate::theme::{Palette, ACCENT};
 
 /// Độ thụt mỗi cấp (px).
-const INDENT: f32 = 14.0;
+const INDENT: f32 = 16.0;
+/// Bề rộng vùng mũi tên bung/thu ở đầu dòng (px).
+const ARROW_WIDTH: f32 = 16.0;
 /// Số cấp thụt tối đa; sâu hơn hiển thị `⋯N` để cây lồng 100.000 cấp vẫn đọc được.
 const MAX_INDENT_LEVELS: u32 = 48;
 /// Số ký tự tối đa hiển thị trong panel chi tiết (layout văn bản lớn rất tốn).
 const MAX_DETAIL_CHARS: usize = 256 << 10;
-
-/// Màu theo loại giá trị (nền tối).
-const KEY_COLOR: Color32 = Color32::from_rgb(130, 170, 255);
-const STRING_COLOR: Color32 = Color32::from_rgb(152, 195, 121);
-const NUMBER_COLOR: Color32 = Color32::from_rgb(209, 154, 102);
-const LITERAL_COLOR: Color32 = Color32::from_rgb(198, 120, 221);
-const CONTAINER_COLOR: Color32 = Color32::from_rgb(150, 150, 150);
-const ERROR_COLOR: Color32 = Color32::from_rgb(240, 100, 100);
 
 /// Hành động sinh ra khi vẽ một dòng, áp dụng sau khi vẽ xong.
 enum RowAction {
@@ -41,21 +38,32 @@ impl JvApp {
     /// Vẽ một frame (không cần `eframe::Frame` → chạy được headless trong test).
     pub fn draw(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        let pal = Palette::of(ctx.theme());
         self.poll_jobs();
         self.handle_input(&ctx);
         self.update_title(&ctx);
-        Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
+        Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
+        Panel::top("toolbar").show(ui, |ui| self.toolbar(ui, &pal));
         if self.loading.is_some() || self.search.job.is_some() {
             Panel::top("progress").show(ui, |ui| self.progress(ui));
         }
-        Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
+        Panel::bottom("status").show(ui, |ui| self.status_bar(ui, &pal));
         if self.doc.is_some() {
             Panel::right("detail")
                 .resizable(true)
                 .default_size(420.0)
-                .show(ui, |ui| self.detail_panel(ui));
+                .min_size(240.0)
+                .show(ui, |ui| self.detail_panel(ui, &pal));
         }
-        CentralPanel::default().show(ui, |ui| self.tree_panel(ui));
+        CentralPanel::default().show(ui, |ui| {
+            if self.doc.is_some() {
+                self.tree_panel(ui, &pal);
+            } else {
+                self.welcome(ui, &pal);
+            }
+        });
+        self.shortcuts_window(&ctx);
+        drop_overlay(&ctx);
     }
 
     fn update_title(&mut self, ctx: &egui::Context) {
@@ -69,38 +77,46 @@ impl JvApp {
         }
     }
 
-    fn toolbar(&mut self, ui: &mut Ui) {
-        let ctx = ui.ctx().clone();
+    fn toolbar(&mut self, ui: &mut Ui, pal: &Palette) {
         ui.horizontal(|ui| {
-            brand(ui);
-            if ui.button("Mở file").on_hover_text("Ctrl+O").clicked() {
-                self.open_dialog(&ctx);
-            }
+            brand(ui, pal);
+            ui.separator();
             if let Some(doc) = &self.doc {
-                ui.label(format!(
+                let info = format!(
                     "{} · {} · {} container",
                     file_name(doc.path()),
                     human_size(doc.len()),
                     group_digits(doc.container_count() as u64)
-                ));
+                );
+                ui.label(RichText::new(info).color(pal.muted));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let next = ui.button("Tiếp").on_hover_text("F3").clicked();
-                let edit = ui.add(
-                    TextEdit::singleline(&mut self.search.query)
-                        .hint_text("Tìm chuỗi (Ctrl+F)")
-                        .desired_width(240.0),
-                );
-                if std::mem::take(&mut self.focus_search) {
-                    edit.request_focus();
-                }
-                let entered = edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                if next || entered {
-                    let repaint = ctx.clone();
-                    self.start_search(move || repaint.request_repaint());
-                }
+                self.search_box(ui)
             });
         });
+    }
+
+    /// Ô tìm kiếm + nút "Tìm tiếp" (layout phải → trái).
+    fn search_box(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        let can_search = Command::FindNext.enabled(self);
+        let next = ui
+            .add_enabled(can_search, Button::new("Tìm tiếp"))
+            .on_hover_text("F3 — tìm tiếp, hết file thì quay về đầu")
+            .clicked();
+        let edit = ui.add_enabled(
+            self.doc.is_some(),
+            TextEdit::singleline(&mut self.search.query)
+                .hint_text("Tìm trong file… (Ctrl+F)")
+                .desired_width(280.0),
+        );
+        if std::mem::take(&mut self.focus_search) {
+            edit.request_focus();
+        }
+        let entered = edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+        if next || entered {
+            self.run(Command::FindNext, &ctx);
+        }
     }
 
     fn progress(&mut self, ui: &mut Ui) {
@@ -116,28 +132,40 @@ impl JvApp {
         }
     }
 
-    fn status_bar(&mut self, ui: &mut Ui) {
-        let mut text = RichText::new(&self.status.text);
-        if self.status.error {
-            text = text.color(ERROR_COLOR);
-        }
-        ui.add(Label::new(text).truncate());
+    fn status_bar(&mut self, ui: &mut Ui, pal: &Palette) {
+        ui.horizontal(|ui| {
+            let rows = self.doc.as_mut().map(|d| d.rows().len());
+            let right = rows.map(|n| format!("{} dòng", group_digits(n as u64)));
+            let reserve = if right.is_some() { 120.0 } else { 0.0 };
+            let width = (ui.available_width() - reserve).max(0.0);
+            let mut text = RichText::new(&self.status.text);
+            if self.status.error {
+                text = text.color(pal.error);
+            }
+            let size = egui::vec2(width, ui.available_height());
+            ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+                ui.add(Label::new(text).truncate());
+            });
+            if let Some(right) = right {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(RichText::new(right).color(pal.muted));
+                });
+            }
+        });
     }
 
-    fn tree_panel(&mut self, ui: &mut Ui) {
-        let Some(doc) = self.doc.as_mut() else {
-            ui.centered_and_justified(|ui| ui.label("Chưa mở file."));
-            return;
-        };
-        let row_height = ui.spacing().interact_size.y;
-        let row_step = row_height + ui.spacing().item_spacing.y;
+    fn tree_panel(&mut self, ui: &mut Ui, pal: &Palette) {
+        let Some(doc) = self.doc.as_mut() else { return };
+        // Dòng sát nhau để nền chọn/rê liền mạch; chiều cao dòng = chiều cao widget chuẩn.
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let row_height = ui.spacing().interact_size.y + 2.0;
         let total = doc.rows().len();
-        let mut area = ScrollArea::vertical().auto_shrink(false);
+        let mut area = ScrollArea::both().auto_shrink(false);
         if let Some(target) = doc.take_scroll_target() {
             let (first, count) = self.viewport_rows;
             if target < first || target + 1 >= first + count {
                 let top = target.saturating_sub(count / 2);
-                area = area.vertical_scroll_offset(top as f32 * row_step);
+                area = area.vertical_scroll_offset(top as f32 * row_height);
             }
         }
         let mut actions = Vec::new();
@@ -145,65 +173,88 @@ impl JvApp {
             let ids = doc.rows()[range.clone()].to_vec();
             let selected = doc.selected();
             for id in ids {
-                draw_row(ui, doc.tree(), id, id == selected, &mut actions);
+                let row = RowCtx {
+                    tree: doc.tree(),
+                    id,
+                    selected: id == selected,
+                    height: row_height,
+                    pal,
+                };
+                row.draw(ui, &mut actions);
             }
             range
         });
         self.viewport_rows = (output.inner.start, output.inner.len());
+        let mut error = None;
         for action in actions {
-            let result = match action {
-                RowAction::Select(id) => {
-                    doc.select(id);
-                    Ok(())
-                }
-                RowAction::Toggle(id) => doc.toggle(id),
+            let id = match action {
+                RowAction::Select(id) | RowAction::Toggle(id) => id,
             };
-            if let Err(e) = result {
-                self.status.text = format!("Lỗi: {e}");
-                self.status.error = true;
+            doc.select(id);
+            if matches!(action, RowAction::Toggle(_)) {
+                error = doc.toggle(id).err().or(error);
             }
+        }
+        if let Some(e) = error {
+            self.set_status(&format!("Lỗi: {e}"), true);
         }
     }
 
-    fn detail_panel(&mut self, ui: &mut Ui) {
+    fn detail_panel(&mut self, ui: &mut Ui, pal: &Palette) {
         let Some(doc) = self.doc.as_mut() else { return };
         let row = doc.tree().row(doc.selected());
+        let has_value = doc.selected_raw().is_some();
         let info = match (doc.selected_raw(), row.kind) {
             (Some(raw), RowKind::Value(kind)) => {
-                format!(
-                    "Kiểu: {} · {}",
-                    kind_name(kind),
-                    human_size(raw.len() as u64)
-                )
+                format!("{} · {}", kind_name(kind), human_size(raw.len() as u64))
             }
             _ => format!("Nhóm dải {}", row.label),
         };
-        ui.label(RichText::new("Đường dẫn").strong());
+        ui.add_space(4.0);
+        section(ui, pal, "ĐƯỜNG DẪN");
         ui.add(Label::new(RichText::new(doc.selected_path()).monospace()).wrap());
-        ui.label(info);
+        ui.label(RichText::new(info).color(pal.muted));
+        ui.add_space(4.0);
         let (copy_path, copy_value) = ui
             .horizontal(|ui| {
-                (
-                    ui.button("Copy path").clicked(),
-                    ui.button("Copy value").clicked(),
-                )
+                let path = ui
+                    .button("Copy đường dẫn")
+                    .on_hover_text("Ctrl+C")
+                    .clicked();
+                let value = ui
+                    .add_enabled(has_value, Button::new("Copy giá trị"))
+                    .clicked();
+                (path, value)
             })
             .inner;
+        ui.add_space(4.0);
         ui.separator();
-        if let Some(detail) = doc.detail() {
-            if let Some(note) = &detail.note {
-                ui.label(RichText::new(note).color(NUMBER_COLOR));
+        section(ui, pal, "GIÁ TRỊ");
+        match doc.detail() {
+            Some(detail) => {
+                if let Some(note) = &detail.note {
+                    ui.label(RichText::new(note).color(pal.warn));
+                }
+                show_detail_text(ui, pal, &detail.text);
             }
-            show_detail_text(ui, &detail.text);
+            None => {
+                let hint = "Nhóm dải chỉ gom các phần tử để duyệt nhanh — bung ra rồi chọn một phần tử để xem giá trị.";
+                ui.label(RichText::new(hint).color(pal.muted));
+            }
         }
         let ctx = ui.ctx().clone();
         if copy_path {
-            self.copy_path(&ctx);
+            self.run(Command::CopyPath, &ctx);
         }
         if copy_value {
-            self.copy_value(&ctx);
+            self.run(Command::CopyValue, &ctx);
         }
     }
+}
+
+/// Tiêu đề nhỏ của một mục trong panel chi tiết.
+fn section(ui: &mut Ui, pal: &Palette, title: &str) {
+    ui.label(RichText::new(title).size(12.0).strong().color(pal.muted));
 }
 
 /// Một dòng tiến độ + nút huỷ. Trả `true` nếu bấm huỷ.
@@ -218,6 +269,7 @@ fn progress_row<T>(ui: &mut Ui, job: &Job<T>) -> bool {
         ui.add(
             ProgressBar::new(job.fraction())
                 .text(text)
+                .fill(ACCENT.gamma_multiply(0.7))
                 .desired_width(ui.available_width() - 70.0),
         );
         ui.button("Huỷ").clicked()
@@ -225,57 +277,94 @@ fn progress_row<T>(ui: &mut Ui, job: &Job<T>) -> bool {
     .inner
 }
 
-fn draw_row(
-    ui: &mut Ui,
-    tree: &TreeModel,
+/// Dữ liệu để vẽ một dòng cây.
+struct RowCtx<'a> {
+    tree: &'a TreeModel,
     id: NodeId,
     selected: bool,
-    actions: &mut Vec<RowAction>,
-) {
-    let row = tree.row(id);
-    ui.horizontal(|ui| {
-        ui.add_space(row.depth.min(MAX_INDENT_LEVELS) as f32 * INDENT);
-        if row.depth > MAX_INDENT_LEVELS {
-            ui.label(RichText::new(format!("⋯{}", row.depth)).weak());
+    height: f32,
+    pal: &'a Palette,
+}
+
+impl RowCtx<'_> {
+    /// Vẽ dòng: cả dòng bấm được (chọn), mũi tên hoặc nhấp đúp để bung/thu.
+    fn draw(&self, ui: &mut Ui, actions: &mut Vec<RowAction>) {
+        let row = self.tree.row(self.id);
+        let size = egui::vec2(ui.available_width(), self.height);
+        let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+        self.paint_background(ui, rect, resp.hovered());
+        let indent = row.depth.min(MAX_INDENT_LEVELS) as f32 * INDENT;
+        let arrow_x = rect.left() + 6.0 + indent;
+        let inner = Rect::from_min_max(egui::pos2(arrow_x, rect.top()), rect.max);
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(inner)
+                .layout(Layout::left_to_right(Align::Center)),
+            |ui| self.contents(ui, &row),
+        );
+        let on_arrow = resp
+            .interact_pointer_pos()
+            .is_some_and(|p| p.x >= arrow_x && p.x < arrow_x + ARROW_WIDTH);
+        if row.expandable && (resp.double_clicked() || (resp.clicked() && on_arrow)) {
+            actions.push(RowAction::Toggle(self.id));
+        } else if resp.clicked() {
+            actions.push(RowAction::Select(self.id));
         }
+    }
+
+    fn paint_background(&self, ui: &Ui, rect: Rect, hovered: bool) {
+        let painter = ui.painter();
+        if self.selected {
+            painter.rect_filled(rect, 0.0, self.pal.row_selected);
+            let bar = Rect::from_min_size(rect.min, egui::vec2(3.0, rect.height()));
+            painter.rect_filled(bar, 0.0, ACCENT);
+        } else if hovered {
+            painter.rect_filled(rect, 0.0, self.pal.row_hover);
+        }
+    }
+
+    fn contents(&self, ui: &mut Ui, row: &jv_core::RowView) {
+        let pal = self.pal;
         let arrow = match (row.expandable, row.expanded) {
-            (false, _) => " ",
+            (false, _) => "",
             (true, true) => "▾",
             (true, false) => "▸",
         };
-        let arrow = ui.add(Label::new(RichText::new(arrow).monospace()).sense(Sense::click()));
-        if arrow.clicked() && row.expandable {
-            actions.push(RowAction::Toggle(id));
+        let arrow = RichText::new(arrow).monospace().color(pal.muted);
+        ui.add_sized([ARROW_WIDTH, self.height], plain(arrow));
+        if row.depth > MAX_INDENT_LEVELS {
+            ui.add(plain(
+                RichText::new(format!("⋯{} ", row.depth)).color(pal.muted),
+            ));
         }
         let label = match row.kind {
-            RowKind::Group => RichText::new(&row.label).italics().color(CONTAINER_COLOR),
-            RowKind::Value(_) => RichText::new(&row.label).color(KEY_COLOR),
+            RowKind::Group => RichText::new(&row.label).italics().color(pal.muted),
+            RowKind::Value(_) => RichText::new(&row.label).color(pal.key),
         };
-        let mut responses = vec![ui.selectable_label(selected, label)];
+        ui.add(plain(label));
         if let RowKind::Value(kind) = row.kind {
+            ui.add_space(10.0);
             let preview = RichText::new(&row.preview)
                 .monospace()
-                .color(kind_color(kind));
-            responses.push(ui.add(Label::new(preview).truncate().sense(Sense::click())));
+                .color(kind_color(pal, kind));
+            ui.add(plain(preview).truncate());
         }
-        for r in responses {
-            if r.double_clicked() && row.expandable {
-                actions.push(RowAction::Toggle(id));
-            } else if r.clicked() {
-                actions.push(RowAction::Select(id));
-            }
-        }
-    });
+    }
 }
 
-fn show_detail_text(ui: &mut Ui, text: &str) {
+/// Nhãn chỉ để hiển thị: không chọn được chữ, không nhận click (dòng cha nhận).
+fn plain(text: RichText) -> Label {
+    Label::new(text).selectable(false).sense(Sense::hover())
+}
+
+fn show_detail_text(ui: &mut Ui, pal: &Palette, text: &str) {
     let shown = &text[..text.floor_char_boundary(MAX_DETAIL_CHARS)];
     if shown.len() < text.len() {
         let note = format!(
             "Chỉ hiển thị {} đầu của bản pretty-print.",
             human_size(shown.len() as u64)
         );
-        ui.label(RichText::new(note).color(NUMBER_COLOR));
+        ui.label(RichText::new(note).color(pal.warn));
     }
     ScrollArea::both().auto_shrink(false).show(ui, |ui| {
         let mut view = shown;
@@ -287,12 +376,12 @@ fn show_detail_text(ui: &mut Ui, text: &str) {
     });
 }
 
-fn kind_color(kind: ValueKind) -> Color32 {
+fn kind_color(pal: &Palette, kind: ValueKind) -> Color32 {
     match kind {
-        ValueKind::String => STRING_COLOR,
-        ValueKind::Number => NUMBER_COLOR,
-        ValueKind::Bool | ValueKind::Null => LITERAL_COLOR,
-        ValueKind::Object | ValueKind::Array => CONTAINER_COLOR,
+        ValueKind::String => pal.string,
+        ValueKind::Number => pal.number,
+        ValueKind::Bool | ValueKind::Null => pal.literal,
+        ValueKind::Object | ValueKind::Array => pal.muted,
     }
 }
 
@@ -307,13 +396,35 @@ fn kind_name(kind: ValueKind) -> &'static str {
     }
 }
 
-/// Logo chữ "c16an" (bản nền tối: "c16" trắng, "an" màu nhấn cam).
-fn brand(ui: &mut Ui) {
-    const ACCENT: egui::Color32 = egui::Color32::from_rgb(0xE8, 0x91, 0x2D);
+/// Logo chữ "c16an": "c16" theo màu thương hiệu của chế độ, "an" cam.
+pub fn brand(ui: &mut Ui, pal: &Palette) {
     let gap = ui.spacing().item_spacing.x;
     ui.spacing_mut().item_spacing.x = 0.0;
-    ui.label(RichText::new("c16").strong().color(egui::Color32::WHITE));
+    ui.label(RichText::new("c16").strong().color(pal.brand));
     ui.label(RichText::new("an").strong().color(ACCENT));
     ui.spacing_mut().item_spacing.x = gap;
-    ui.separator();
+}
+
+/// Lớp phủ khi đang kéo file qua cửa sổ: báo "thả để mở".
+fn drop_overlay(ctx: &egui::Context) {
+    if ctx.input(|i| i.raw.hovered_files.is_empty()) {
+        return;
+    }
+    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("drop-overlay"));
+    let painter = ctx.layer_painter(layer);
+    let rect = ctx.content_rect().shrink(8.0);
+    painter.rect_filled(rect, 8.0, Color32::from_black_alpha(160));
+    painter.rect_stroke(
+        rect,
+        8.0,
+        Stroke::new(2.0, ACCENT),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        "Thả file để mở",
+        egui::FontId::proportional(24.0),
+        Color32::WHITE,
+    );
 }
