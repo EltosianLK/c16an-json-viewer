@@ -28,6 +28,11 @@
 Các quyết định thiết kế ghi trong [`DECISIONS.md`](DECISIONS.md); số đo hiệu năng ghi trong
 [`BENCHMARK.md`](BENCHMARK.md).
 
+## Tải về
+
+Bản Windows 64-bit dựng sẵn có ở trang **Releases** của repo: tải `c16an-JSON-Viewer-…-win64.zip`,
+giải nén rồi chạy `c16an-json-viewer.exe` (không cần cài đặt).
+
 ## Build
 
 Yêu cầu: Rust ≥ 1.95 (bản tối thiểu mà egui 0.38 cần; đã kiểm thử với 1.97).
@@ -164,3 +169,15 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 - [x] Copy path cho ra JSONPath dùng được với lệnh `get` (test `get_roundtrip` chạy với mọi nút).
 - [x] Toàn bộ case mục 6 có test và pass; proptest Navigator ↔ serde_json chạy 1.000 case.
 - [x] Clippy và fmt sạch; README có hướng dẫn build, cách dùng và giới hạn đã biết.
+
+## Phát triển và phát hành
+
+- Mỗi lần push lên `main` hoặc mở pull request, GitHub Actions chạy `cargo fmt --check`, `clippy` và
+  `cargo test` trên Linux và Windows (`.github/workflows/ci.yml`).
+- Phát hành: tạo tag dạng `v0.1.0` rồi push tag (`git tag v0.1.0 && git push origin v0.1.0`).
+  Workflow `release.yml` build bản Windows, đóng gói zip (exe, icon, README, LICENSE,
+  `packaging/HUONG_DAN.txt`) và đính vào trang Releases.
+
+## Giấy phép
+
+MIT — xem [`LICENSE`](LICENSE).
