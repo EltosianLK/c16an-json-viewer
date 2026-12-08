@@ -5,6 +5,7 @@ use jv_core::format::{Indent, Style};
 
 use crate::app::{JvApp, APP_NAME};
 use crate::command::{Command, SHORTCUTS};
+use crate::edit::EditKind;
 
 use crate::theme::{load_logo, Palette, ACCENT, NAVY};
 
@@ -18,10 +19,15 @@ impl JvApp {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("Tệp", |ui| {
                 self.item(ui, Command::Open, "Mở file…", "Ctrl+O", &mut picked);
+                self.item(ui, Command::Save, "Lưu", "Ctrl+S", &mut picked);
+                let save_as = Command::SaveAs;
+                self.item(ui, save_as, "Lưu thành…", "Ctrl+Shift+S", &mut picked);
                 ui.separator();
                 self.item(ui, Command::Quit, "Thoát", "Alt+F4", &mut picked);
             });
             ui.menu_button("Sửa", |ui| {
+                self.edit_menu(ui, &mut picked);
+                ui.separator();
                 self.item(ui, Command::Find, "Tìm…", "Ctrl+F", &mut picked);
                 self.item(ui, Command::FindNext, "Tìm tiếp", "F3", &mut picked);
                 ui.separator();
@@ -51,6 +57,21 @@ impl JvApp {
         if let Some(cmd) = picked {
             self.run(cmd, &ui.ctx().clone());
         }
+    }
+
+    fn edit_menu(&self, ui: &mut Ui, picked: &mut Option<Command>) {
+        self.item(ui, Command::Undo, "Hoàn tác", "Ctrl+Z", picked);
+        self.item(ui, Command::Redo, "Làm lại", "Ctrl+Y", picked);
+        ui.separator();
+        for (kind, label, key) in [
+            (EditKind::Value, "Sửa giá trị…", "F2"),
+            (EditKind::Key, "Đổi tên khoá…", ""),
+            (EditKind::InsertAfter, "Thêm phần tử phía sau…", "Insert"),
+            (EditKind::Append, "Thêm phần tử vào cuối…", ""),
+        ] {
+            self.item(ui, Command::Edit(kind), label, key, picked);
+        }
+        self.item(ui, Command::Delete, "Xoá", "Delete", picked);
     }
 
     fn view_menu(&self, ui: &mut Ui, picked: &mut Option<Command>) {

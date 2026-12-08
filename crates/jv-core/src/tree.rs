@@ -202,6 +202,11 @@ impl TreeModel {
         }
     }
 
+    /// Nút đang bung.
+    pub fn is_expanded(&self, id: NodeId) -> bool {
+        self.nodes[id].expanded
+    }
+
     /// Các dòng đang hiển thị theo thứ tự (DFS lặp qua nút đã bung), có cache.
     pub fn visible_rows(&mut self) -> &[NodeId] {
         if self.dirty {

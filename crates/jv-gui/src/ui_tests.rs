@@ -524,3 +524,200 @@ fn zip_works_even_when_json_is_invalid_deep_inside() {
     assert!(out.exists());
     assert!(h.app.report.is_none());
 }
+
+// ---------------------------------------------------------------- sửa và lưu
+
+/// Mở file tạm có nội dung `content` (thư mục riêng để kiểm tra file sau khi lưu).
+fn open_temp(content: &[u8]) -> (Harness, tempfile::TempDir, std::path::PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("du_lieu.json");
+    std::fs::write(&path, content).unwrap();
+    let mut h = Harness::empty();
+    h.app.open(path.clone(), || {});
+    h.run_until(|a| a.loading.is_none());
+    assert!(h.app.doc.is_some());
+    (h, dir, path)
+}
+
+impl Harness {
+    fn select(&mut self, path: &str) {
+        let doc = self.app.doc.as_mut().unwrap();
+        let segs = jv_core::path::parse_path(path).unwrap();
+        let entry = jv_core::path::resolve(doc.tree().navigator(), &segs).unwrap();
+        doc.reveal(entry.value.start).unwrap();
+        assert_eq!(doc.selected_path(), path);
+    }
+
+    fn command(&mut self, cmd: crate::command::Command) {
+        let ctx = self.ctx.clone();
+        self.app.run(cmd, &ctx);
+        self.run_until(|a| a.edit_job.is_none() && a.tool.is_none());
+    }
+
+    fn edit(&mut self, kind: crate::edit::EditKind, key: &str, value: &str, as_text: bool) {
+        self.command(crate::command::Command::Edit(kind));
+        let ed = self.app.editor.as_mut().expect("hộp thoại sửa đã mở");
+        if !key.is_empty() {
+            ed.key = key.to_string();
+        }
+        ed.value = value.to_string();
+        ed.as_text = as_text;
+        self.app.apply_editor(|| {});
+        assert!(self.app.editor.is_none(), "{}", self.app.status.text);
+        self.run_until(|a| a.edit_job.is_none());
+    }
+
+    fn selected_raw(&self) -> String {
+        let raw = self.app.doc.as_ref().unwrap().selected_raw().unwrap();
+        String::from_utf8(raw.to_vec()).unwrap()
+    }
+
+    fn save(&mut self) {
+        self.command(crate::command::Command::Save);
+    }
+}
+
+#[test]
+fn edit_value_then_save_writes_file_and_clears_dirty() {
+    use crate::edit::EditKind;
+    let (mut h, _dir, path) = open_temp(b"{\n  \"a\": 1,\n  \"b\": [true]\n}");
+    h.select("$.a");
+    h.edit(EditKind::Value, "", "42", false);
+    assert_eq!(h.selected_raw(), "42", "chọn lại đúng nút vừa sửa");
+    assert!(h.app.doc.as_ref().unwrap().is_dirty());
+    h.frame(vec![]);
+    assert!(h.app.title.starts_with("● "), "{}", h.app.title);
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "{\n  \"a\": 1,\n  \"b\": [true]\n}",
+        "chưa lưu thì file gốc nguyên vẹn"
+    );
+    h.save();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "{\n  \"a\": 42,\n  \"b\": [true]\n}"
+    );
+    assert!(!h.app.doc.as_ref().unwrap().is_dirty());
+    assert!(
+        h.app.status.text.contains("Đã lưu"),
+        "{}",
+        h.app.status.text
+    );
+}
+
+#[test]
+fn string_value_is_edited_as_plain_text() {
+    use crate::edit::EditKind;
+    let (mut h, _dir, _) = open_temp(br#"{"ten": "A"}"#);
+    h.select("$.ten");
+    h.command(crate::command::Command::Edit(EditKind::Value));
+    let ed = h.app.editor.as_ref().unwrap();
+    assert!(ed.as_text);
+    assert_eq!(ed.value, "A", "chuỗi hiện dạng văn bản, không có ngoặc kép");
+    h.app.editor = None;
+    h.edit(EditKind::Value, "", "Nguyễn \"Văn\" A", true);
+    assert_eq!(h.selected_raw(), r#""Nguyễn \"Văn\" A""#);
+}
+
+#[test]
+fn invalid_value_cannot_be_applied() {
+    use crate::edit::EditKind;
+    let (mut h, _dir, _) = open_temp(br#"[1]"#);
+    h.select("$[0]");
+    h.command(crate::command::Command::Edit(EditKind::Value));
+    let ed = h.app.editor.as_mut().unwrap();
+    ed.value = "[1,,2]".into();
+    let err = ed.json_value().unwrap_err();
+    assert!(err.contains("dòng 1, cột 4"), "{err}");
+    h.app.apply_editor(|| {});
+    assert!(h.app.editor.is_some(), "hộp thoại vẫn mở");
+    assert!(h.app.edit_job.is_none());
+}
+
+#[test]
+fn delete_undo_redo_keep_expanded_nodes() {
+    use crate::command::Command;
+    let (mut h, _dir, path) = open_temp(br#"{"a": [1, 2, 3], "b": {"c": 0}}"#);
+    h.select("$.b.c");
+    h.select("$.a[1]");
+    h.command(Command::Delete);
+    let doc = h.app.doc.as_ref().unwrap();
+    assert_eq!(
+        doc.tree().navigator().bytes(),
+        br#"{"a": [1, 3], "b": {"c": 0}}"#
+    );
+    assert_eq!(h.selected_raw(), "3", "chọn phần tử đứng sau chỗ vừa xoá");
+    let rows: Vec<String> = {
+        let doc = h.app.doc.as_mut().unwrap();
+        let ids = doc.rows().to_vec();
+        ids.iter().map(|&id| doc.tree().row(id).label).collect()
+    };
+    assert!(rows.contains(&"c".to_string()), "b vẫn bung: {rows:?}");
+    h.command(Command::Undo);
+    assert_eq!(h.selected_raw(), "2");
+    assert!(
+        !h.app.doc.as_ref().unwrap().is_dirty(),
+        "hoàn tác về như lúc mở"
+    );
+    h.command(Command::Redo);
+    h.save();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        r#"{"a": [1, 3], "b": {"c": 0}}"#
+    );
+}
+
+#[test]
+fn rename_insert_and_append() {
+    use crate::edit::EditKind;
+    let (mut h, _dir, path) = open_temp(br#"{"a": 1, "list": []}"#);
+    h.select("$.a");
+    h.edit(EditKind::Key, "ma_kh", "", false);
+    h.select("$.ma_kh");
+    h.edit(EditKind::InsertAfter, "ten", "Lê B", true);
+    assert_eq!(h.app.doc.as_ref().unwrap().selected_path(), "$.ten");
+    h.select("$.list");
+    h.edit(EditKind::Append, "", "1", false);
+    h.select("$.list");
+    h.edit(EditKind::Append, "", "{}", false);
+    h.save();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        r#"{"ma_kh": 1, "ten": "Lê B", "list": [1,{}]}"#
+    );
+}
+
+#[test]
+fn edit_commands_depend_on_selection() {
+    use crate::command::Command;
+    use crate::edit::EditKind;
+    let (mut h, _dir, _) = open_temp(br#"[{"k": 1}]"#);
+    assert!(!Command::Delete.enabled(&h.app), "không xoá gốc");
+    assert!(!Command::Edit(EditKind::InsertAfter).enabled(&h.app));
+    assert!(Command::Edit(EditKind::Append).enabled(&h.app));
+    assert!(!Command::Save.enabled(&h.app), "chưa sửa thì không cần lưu");
+    assert!(!Command::Undo.enabled(&h.app));
+    h.select("$[0]");
+    assert!(
+        !Command::Edit(EditKind::Key).enabled(&h.app),
+        "phần tử mảng không có khoá"
+    );
+    h.select("$[0].k");
+    assert!(Command::Edit(EditKind::Key).enabled(&h.app));
+    assert!(!Command::Edit(EditKind::Append).enabled(&h.app));
+}
+
+#[test]
+fn save_keeps_bom_and_keyboard_shortcuts_work() {
+    let (mut h, _dir, path) = open_temp(b"\xEF\xBB\xBF[1, 2]");
+    h.select("$[0]");
+    h.press(Key::Delete, Modifiers::NONE);
+    h.run_until(|a| a.edit_job.is_none());
+    assert_eq!(
+        h.app.doc.as_ref().unwrap().tree().navigator().bytes(),
+        b"[2]"
+    );
+    h.press(Key::S, Modifiers::COMMAND);
+    h.run_until(|a| a.tool.is_none());
+    assert_eq!(std::fs::read(&path).unwrap(), b"\xEF\xBB\xBF[2]");
+}

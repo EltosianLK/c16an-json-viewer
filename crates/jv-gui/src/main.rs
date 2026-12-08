@@ -11,6 +11,7 @@ mod chrome;
 mod command;
 mod console;
 mod document;
+mod edit;
 mod job;
 mod theme;
 mod tools;

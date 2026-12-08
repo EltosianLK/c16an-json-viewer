@@ -237,3 +237,26 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
 79. **Nén nguyên file gốc (`raw_bytes`, kể cả BOM), không yêu cầu JSON hợp lệ**: nén là thao tác trên
     file, không phải trên dữ liệu JSON. Tên mục lấy từ tên file, giờ sửa đổi lấy từ file gốc. Ghi qua
     `output::write_atomically` (tách từ `format`, dùng chung) nên huỷ/lỗi không để lại file dở dang.
+80. **Sửa bằng bản vá trên byte (`edit::Patch`), không dựng cây giá trị trong RAM**: mỗi thao tác là
+    "thay `old` tại `start` bằng `new`" nên phần không sửa giữ nguyên từng byte (thụt lề, thứ tự khoá,
+    cách viết số, escape), và bản vá tự đảo ngược được: hoàn tác/làm lại chỉ là áp bản vá ngược/xuôi
+    (`edit::History`), không giới hạn số bước, chỉ tốn RAM bằng phần đã sửa. Bản vá kiểm tra `old` còn
+    khớp trước khi áp (Fail Fast).
+81. **Sau mỗi lần sửa, áp bản vá và lập chỉ mục lại toàn bộ ở luồng nền** thay cho cập nhật chỉ mục
+    tăng dần. Đơn giản, luôn đúng (phần tử thêm/xoá hiển thị đúng, nhóm dải đánh số lại đúng), đủ nhanh
+    cho thao tác thủ công (~0,7 s / 256 MiB, ~2,6 s / 1 GiB). Cập nhật tăng dần (dời offset các container
+    sau chỗ sửa) là hướng tối ưu nếu cần sửa file nhiều GB thường xuyên (YAGNI lúc này). Đổi lại, lần sửa
+    đầu tiên chuyển dữ liệu từ mmap sang RAM; nhờ vậy file gốc không còn bị ánh xạ, lưu đè được cả trên
+    Windows (Windows không cho thay file đang được ánh xạ).
+82. **Giá trị nhập được kiểm tra chặt chẽ trước khi tạo bản vá**: `edit::check_value` dùng chính bộ
+    kiểm tra RFC 8259 (#70), lỗi báo dòng/cột trong ô nhập; nút Áp dụng bị khoá khi sai. Test ngẫu nhiên
+    (`tests/edit_random.rs`, 2.400 thao tác) khẳng định dữ liệu luôn hợp lệ sau mỗi bước và hoàn tác hết
+    trả lại đúng từng byte.
+83. **Chuỗi được sửa như văn bản thường** (tự escape bằng `edit::quote`): người dùng nghiệp vụ không phải
+    nhớ ngoặc kép và `\"`; vẫn chuyển được sang nhập JSON thô.
+84. **Phần tử mới bắt chước khoảng trắng của phần tử bên cạnh**: khoảng trắng sau dấu phẩy trước nó, hoặc
+    sau dấu phẩy kế tiếp nếu là phần tử đầu; dấu hai chấm theo khoá đang chọn. Xoá bỏ kèm đúng một dấu
+    phẩy (phía sau, hoặc phía trước nếu là phần tử cuối).
+85. **Lưu dùng chung job công cụ (`Task::Save`) và `output::write_atomically`**; BOM UTF-8 của file gốc
+    được ghi lại. Đóng cửa sổ / mở file khác khi còn thay đổi chưa lưu → hỏi Lưu / Không lưu / Huỷ (chặn
+    đóng bằng `ViewportCommand::CancelClose`). Nén `.zip` nén file trên đĩa nên yêu cầu lưu trước.

@@ -12,6 +12,7 @@ use jv_core::{Config, FileSource, JvError, StructuralIndex};
 
 use crate::command::Command;
 use crate::document::Document;
+use crate::edit::{EditJob, Editor};
 use crate::job::Job;
 use crate::tools::{ErrorReport, ToolJob};
 
@@ -53,13 +54,26 @@ pub struct Search {
     pub job: Option<(Job<Option<u64>>, String)>,
 }
 
+impl Search {
+    /// Quên kết quả gần nhất (dữ liệu đã đổi, offset cũ không còn đúng).
+    pub fn forget_last(&mut self) {
+        self.last = None;
+    }
+}
+
 /// Ứng dụng.
 pub struct JvApp {
     pub cfg: Config,
     pub doc: Option<Document>,
     pub loading: Option<Job<Opened>>,
-    /// Job kiểm tra / xuất đang chạy.
+    /// Job kiểm tra / xuất / nén / lưu đang chạy.
     pub tool: Option<ToolJob>,
+    /// Hộp thoại sửa đang mở.
+    pub editor: Option<Editor>,
+    /// Job áp dụng thay đổi đang chạy.
+    pub edit_job: Option<EditJob>,
+    /// Người dùng đã đồng ý đóng dù còn thay đổi chưa lưu.
+    pub allow_close: bool,
     /// Lỗi cấu trúc JSON đang hiển thị trong cửa sổ lỗi.
     pub report: Option<ErrorReport>,
     /// Tên file mở gần nhất (để ghi trên cửa sổ lỗi khi mở thất bại).
@@ -86,6 +100,9 @@ impl JvApp {
             doc: None,
             loading: None,
             tool: None,
+            editor: None,
+            edit_job: None,
+            allow_close: false,
             report: None,
             last_opened: String::new(),
             search: Search::default(),
@@ -158,6 +175,7 @@ impl JvApp {
                 self.on_search_done(result, query);
             }
         }
+        self.poll_edit_job();
         if let Some(result) = self.tool.as_mut().and_then(|t| t.job.poll()) {
             if let Some(t) = self.tool.take() {
                 self.on_tool_done(result, t.out, t.job.elapsed().as_secs_f64());
@@ -169,7 +187,8 @@ impl JvApp {
     pub fn cancel_jobs(&mut self) {
         let loading = self.loading.take().is_some();
         let search = self.search.job.take().is_some();
-        if loading | search | self.tool.take().is_some() {
+        let edit = self.edit_job.take().is_some();
+        if loading | search | edit | self.tool.take().is_some() {
             self.set_status("Đã huỷ.", false);
         }
     }
@@ -184,9 +203,13 @@ impl JvApp {
         // Giữ một tham chiếu dữ liệu để định vị lỗi nếu dựng cây thất bại
         // (lập chỉ mục dễ dãi cho qua, lỗi nằm ngay ở cấp đầu như `[1, 2, ]`).
         let src = Arc::clone(&loaded.src);
+        let bom = src.raw_bytes().len() != src.bytes().len();
         let bytes: Arc<dyn jv_core::ByteSource> = loaded.src;
         match Document::new(loaded.path, bytes, loaded.index, self.cfg.clone()) {
-            Ok(doc) => self.on_opened(doc, secs),
+            Ok(mut doc) => {
+                doc.edit_state_mut().bom = bom;
+                self.on_opened(doc, secs);
+            }
             Err(e) => match Diagnostic::new(&e, src.bytes()) {
                 Some(diag) => self.show_error(diag, false),
                 None => self.set_status(&format!("Lỗi: {e}"), true),
@@ -208,6 +231,8 @@ impl JvApp {
         // Kết quả công cụ / lỗi của file cũ không còn ý nghĩa.
         self.tool = None;
         self.report = None;
+        self.editor = None;
+        self.edit_job = None;
         self.search = Search {
             query: std::mem::take(&mut self.search.query),
             ..Search::default()
@@ -262,6 +287,9 @@ impl JvApp {
 
     /// Hộp thoại mở file (Ctrl+O / nút "Mở file").
     pub fn open_dialog(&mut self, ctx: &egui::Context) {
+        if !self.confirm_discard() {
+            return;
+        }
         let picked = rfd::FileDialog::new()
             .add_filter("JSON", &["json", "geojson", "txt"])
             .add_filter("Tất cả", &["*"])
@@ -275,7 +303,7 @@ impl JvApp {
     /// Phím tắt toàn cục + kéo-thả file. Phím điều hướng chỉ khi không ô nhập nào có focus.
     pub fn handle_input(&mut self, ctx: &egui::Context) {
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
-        if let Some(path) = dropped {
+        if let Some(path) = dropped.filter(|_| self.confirm_discard()) {
             let repaint = ctx.clone();
             self.open(path, move || repaint.request_repaint());
         }
@@ -287,6 +315,16 @@ impl JvApp {
             (keys.find_next, Command::FindNext),
             (keys.copy, Command::CopyPath),
             (keys.check, Command::Check),
+            (keys.save, Command::Save),
+            (keys.save_as, Command::SaveAs),
+            (keys.undo, Command::Undo),
+            (keys.redo, Command::Redo),
+            (keys.edit, Command::Edit(crate::edit::EditKind::Value)),
+            (
+                keys.insert,
+                Command::Edit(crate::edit::EditKind::InsertAfter),
+            ),
+            (keys.delete, Command::Delete),
         ];
         for (_, cmd) in commands.into_iter().filter(|(pressed, _)| *pressed) {
             self.run(cmd, ctx);
@@ -347,6 +385,13 @@ struct Keys {
     find_next: bool,
     copy: bool,
     check: bool,
+    save: bool,
+    save_as: bool,
+    undo: bool,
+    redo: bool,
+    edit: bool,
+    insert: bool,
+    delete: bool,
     up: bool,
     down: bool,
     page_up: bool,
@@ -364,13 +409,22 @@ impl Keys {
             find: i.consume_key(Modifiers::COMMAND, Key::F),
             find_next: i.consume_key(Modifiers::NONE, Key::F3),
             check: i.consume_key(Modifiers::NONE, Key::F7),
+            // Ctrl+Shift+S trước: `consume_key(Ctrl, S)` cũng khớp khi giữ thêm Shift.
+            save_as: i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::S),
             ..Keys::default()
         };
+        k.save = i.consume_key(Modifiers::COMMAND, Key::S);
         if typing {
             return k;
         }
         // Ctrl+C đến dưới dạng `Event::Copy` (egui-winit), không phải phím C.
         k.copy = i.events.iter().any(|e| matches!(e, Event::Copy));
+        k.redo = i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
+            | i.consume_key(Modifiers::COMMAND, Key::Y);
+        k.undo = i.consume_key(Modifiers::COMMAND, Key::Z);
+        k.edit = i.consume_key(Modifiers::NONE, Key::F2);
+        k.insert = i.consume_key(Modifiers::NONE, Key::Insert);
+        k.delete = i.consume_key(Modifiers::NONE, Key::Delete);
         k.up = i.consume_key(Modifiers::NONE, Key::ArrowUp);
         k.down = i.consume_key(Modifiers::NONE, Key::ArrowDown);
         k.page_up = i.consume_key(Modifiers::NONE, Key::PageUp);

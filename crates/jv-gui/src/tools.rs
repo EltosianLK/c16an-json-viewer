@@ -25,6 +25,8 @@ pub enum Outcome {
     Invalid(Diagnostic),
     /// Đã nén thành file `.zip`.
     Zipped(ZipSummary),
+    /// Đã lưu dữ liệu đã sửa.
+    Saved,
 }
 
 /// Việc công cụ cần làm.
@@ -36,13 +38,15 @@ pub enum Task {
     Export(PathBuf, Style),
     /// Nén file đang mở thành `.zip`.
     Zip(PathBuf),
+    /// Lưu dữ liệu đã sửa ra file.
+    Save(PathBuf),
 }
 
 impl Task {
     fn out(&self) -> Option<PathBuf> {
         match self {
             Task::Check => None,
-            Task::Export(path, _) | Task::Zip(path) => Some(path.clone()),
+            Task::Export(path, _) | Task::Zip(path) | Task::Save(path) => Some(path.clone()),
         }
     }
 
@@ -51,6 +55,7 @@ impl Task {
             Task::Check => "Đang kiểm tra cấu trúc JSON".to_string(),
             Task::Export(path, _) => format!("Đang xuất {}", file_name(path)),
             Task::Zip(path) => format!("Đang nén thành {}", file_name(path)),
+            Task::Save(path) => format!("Đang lưu {}", file_name(path)),
         }
     }
 }
@@ -80,6 +85,7 @@ impl JvApp {
         let Some(doc) = &self.doc else { return };
         let nav = doc.tree().shared_navigator();
         let input = doc.path().to_path_buf();
+        let bom = doc.edit_state().bom;
         let out = task.out();
         let job = Job::spawn(task.label(), doc.len(), notify, move |progress, cancel| {
             let bytes = nav.bytes();
@@ -91,6 +97,9 @@ impl JvApp {
                 Task::Zip(path) => {
                     // Nén nguyên file gốc (kể cả BOM), không cần JSON hợp lệ.
                     return archive::zip_file(&input, path, progress, cancel).map(Outcome::Zipped);
+                }
+                Task::Save(path) => {
+                    return jv_core::edit::save(bytes, bom, path).map(|()| Outcome::Saved);
                 }
             };
             match result {
@@ -131,6 +140,10 @@ impl JvApp {
     /// Nén file đang mở thành `<tên>.zip` cạnh file gốc; hỏi trước khi ghi đè.
     pub fn zip_current(&mut self, ctx: &egui::Context) {
         let Some(doc) = &self.doc else { return };
+        if doc.is_dirty() {
+            self.set_status("Hãy lưu thay đổi (Ctrl+S) trước khi nén.", true);
+            return;
+        }
         let out = archive::zip_path(doc.path());
         if out.exists() && !confirm_overwrite(&out) {
             return;
@@ -171,6 +184,11 @@ impl JvApp {
                     human_size(s.archive)
                 );
                 self.set_status(&msg, false);
+            }
+            Ok(Outcome::Saved) => {
+                if let Some(path) = out {
+                    self.on_saved(path, secs);
+                }
             }
             Ok(Outcome::Invalid(diag)) => self.show_error(diag, true),
             Err(JvError::Cancelled) => self.set_status("Đã huỷ.", false),

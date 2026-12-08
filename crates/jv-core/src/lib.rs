@@ -5,6 +5,7 @@
 #![warn(missing_docs)]
 
 pub mod archive;
+pub mod edit;
 pub mod error;
 pub mod format;
 pub mod index;

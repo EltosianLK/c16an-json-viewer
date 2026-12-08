@@ -10,6 +10,7 @@ use jv_core::{NodeId, RowKind, TreeModel, ValueKind};
 
 use crate::app::{file_name, JvApp, APP_NAME};
 use crate::command::Command;
+use crate::edit::EditKind;
 use crate::job::Job;
 use crate::theme::{Palette, ACCENT};
 
@@ -40,11 +41,13 @@ impl JvApp {
         let ctx = ui.ctx().clone();
         let pal = Palette::of(ctx.theme());
         self.poll_jobs();
+        self.guard_close(&ctx);
         self.handle_input(&ctx);
         self.update_title(&ctx);
         Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         Panel::top("toolbar").show(ui, |ui| self.toolbar(ui, &pal));
-        if self.loading.is_some() || self.search.job.is_some() || self.tool.is_some() {
+        let busy = self.loading.is_some() || self.search.job.is_some() || self.tool.is_some();
+        if busy || self.edit_job.is_some() {
             Panel::top("progress").show(ui, |ui| self.progress(ui));
         }
         Panel::bottom("status").show(ui, |ui| self.status_bar(ui, &pal));
@@ -64,13 +67,17 @@ impl JvApp {
         });
         self.shortcuts_window(&ctx);
         self.error_window(&ctx, &pal);
+        self.editor_window(&ctx, &pal);
         drop_overlay(&ctx);
     }
 
     fn update_title(&mut self, ctx: &egui::Context) {
         let title = self.doc.as_ref().map_or_else(
             || APP_NAME.to_string(),
-            |d| format!("{} — {APP_NAME}", file_name(d.path())),
+            |d| {
+                let mark = if d.is_dirty() { "● " } else { "" };
+                format!("{mark}{} — {APP_NAME}", file_name(d.path()))
+            },
         );
         if title != self.title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
@@ -83,8 +90,9 @@ impl JvApp {
             brand(ui, pal);
             ui.separator();
             if let Some(doc) = &self.doc {
+                let mark = if doc.is_dirty() { "● " } else { "" };
                 let info = format!(
-                    "{} · {} · {} container",
+                    "{mark}{} · {} · {} container",
                     file_name(doc.path()),
                     human_size(doc.len()),
                     group_digits(doc.container_count() as u64)
@@ -130,6 +138,9 @@ impl JvApp {
         }
         if let Some(tool) = &self.tool {
             cancel |= progress_row(ui, &tool.job);
+        }
+        if let Some(edit) = &self.edit_job {
+            cancel |= progress_row(ui, &edit.job);
         }
         if cancel {
             self.cancel_jobs();
@@ -231,6 +242,8 @@ impl JvApp {
                 (path, value)
             })
             .inner;
+        let edit_cmd = self.edit_buttons(ui);
+        let Some(doc) = self.doc.as_mut() else { return };
         ui.add_space(4.0);
         ui.separator();
         section(ui, pal, "GIÁ TRỊ");
@@ -253,6 +266,45 @@ impl JvApp {
         if copy_value {
             self.run(Command::CopyValue, &ctx);
         }
+        if let Some(cmd) = edit_cmd {
+            self.run(cmd, &ctx);
+        }
+    }
+
+    /// Hàng nút sửa của panel chi tiết; trả lệnh được bấm.
+    fn edit_buttons(&self, ui: &mut Ui) -> Option<Command> {
+        let buttons = [
+            (Command::Edit(EditKind::Value), "Sửa", "Sửa giá trị (F2)"),
+            (Command::Edit(EditKind::Key), "Đổi tên khoá", "Đổi tên khoá"),
+            (
+                Command::Edit(EditKind::InsertAfter),
+                "Thêm sau",
+                "Thêm phần tử phía sau (Insert)",
+            ),
+            (
+                Command::Edit(EditKind::Append),
+                "Thêm vào cuối",
+                "Thêm phần tử vào cuối object/mảng này",
+            ),
+            (
+                Command::Delete,
+                "Xoá",
+                "Xoá (Delete) — hoàn tác bằng Ctrl+Z",
+            ),
+        ];
+        let mut picked = None;
+        ui.horizontal_wrapped(|ui| {
+            for (cmd, label, hint) in buttons {
+                let clicked = ui
+                    .add_enabled(cmd.enabled(self), Button::new(label))
+                    .on_hover_text(hint)
+                    .clicked();
+                if clicked {
+                    picked = Some(cmd);
+                }
+            }
+        });
+        picked
     }
 }
 

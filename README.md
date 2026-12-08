@@ -91,12 +91,17 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 | `F3` | Tìm tiếp; hết file thì quay vòng về đầu |
 | `Ctrl+C` | Copy JSONPath của nút đang chọn |
 | `F7` | Kiểm tra cấu trúc JSON (báo dòng, cột lỗi) |
+| `F2` | Sửa giá trị nút đang chọn |
+| `Insert` / `Delete` | Thêm phần tử phía sau / xoá nút đang chọn |
+| `Ctrl+Z` / `Ctrl+Y` | Hoàn tác / làm lại |
+| `Ctrl+S` / `Ctrl+Shift+S` | Lưu / Lưu thành… |
 | `Ctrl +` / `Ctrl −` / `Ctrl+0` | Phóng to / thu nhỏ / cỡ mặc định |
 | Nhấp chuột | Chọn dòng (bấm ở bất kỳ đâu trên dòng); nhấp mũi tên hoặc nhấp đúp để bung/thu |
 
 Thanh menu:
-- **Tệp**: Mở file…, Thoát.
-- **Sửa**: Tìm…, Tìm tiếp, Copy đường dẫn, Copy giá trị.
+- **Tệp**: Mở file…, Lưu, Lưu thành…, Thoát.
+- **Sửa**: Hoàn tác, Làm lại, Sửa giá trị…, Đổi tên khoá…, Thêm phần tử phía sau…, Thêm phần tử
+  vào cuối…, Xoá, Tìm…, Tìm tiếp, Copy đường dẫn, Copy giá trị.
 - **Xem**: Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
 - **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
   (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Nén thành file .zip.
@@ -125,11 +130,33 @@ Lỗi hay gặp có gợi ý riêng: dấu phẩy thừa, khoá không có ngo�
 `<tên>.part` rồi mới đổi tên khi xong, nên nếu JSON sai, bị huỷ hay đầy đĩa thì không để lại file dở
 dang. Không cho ghi đè lên chính file đang mở.
 
+### Sửa và lưu
+
+Chọn một nút trên cây rồi dùng các nút **Sửa / Đổi tên khoá / Thêm sau / Thêm vào cuối / Xoá** ở
+panel bên phải, menu **Sửa** hoặc phím tắt (`F2`, `Insert`, `Delete`).
+
+- Hộp thoại sửa kiểm tra giá trị ngay khi gõ: sai thì báo lỗi kèm dòng, cột và nút **Áp dụng** bị
+  khoá, nên dữ liệu sau khi sửa luôn là JSON hợp lệ. `Ctrl+Enter` để áp dụng, `Esc` để huỷ.
+- Giá trị chuỗi được sửa như **văn bản thường**: gõ `Nguyễn Văn "A"`, chương trình tự thêm ngoặc kép và
+  escape. Bỏ chọn ô "Văn bản thường" để nhập JSON (số, `true`, `null`, mảng, object…).
+- Chỉ phần được sửa thay đổi: thụt lề, thứ tự khoá, cách viết số của phần còn lại giữ nguyên; phần tử
+  thêm mới bắt chước khoảng trắng của phần tử bên cạnh. Xoá phần tử tự bỏ dấu phẩy thừa.
+- Thay đổi chỉ nằm trong RAM. Tiêu đề cửa sổ có dấu `●` khi còn thay đổi chưa lưu; `Ctrl+Z` /
+  `Ctrl+Y` hoàn tác / làm lại không giới hạn số bước. Đóng cửa sổ hoặc mở file khác khi chưa lưu thì
+  chương trình hỏi **Lưu / Không lưu / Huỷ**.
+- **Lưu** (`Ctrl+S`) ghi đè file đang mở, **Lưu thành…** (`Ctrl+Shift+S`) ghi ra file khác. File được
+  ghi qua file tạm rồi mới thay file cũ, nên lỗi giữa chừng (đầy đĩa…) không làm hỏng file gốc. BOM
+  UTF-8 của file gốc được giữ lại.
+- Mỗi lần sửa, chương trình lập chỉ mục lại toàn bộ dữ liệu ở luồng nền rồi giữ nguyên các nút đang
+  bung và chọn đúng chỗ vừa sửa: tức thì với file nhỏ, ~0,7 s với file 256 MiB, ~2,6 s với file 1 GiB.
+- Giá trị lớn hơn 1 MB không sửa trực tiếp trong hộp thoại được (vẫn xoá được).
+
 ### Nén thành file .zip
 
 **Công cụ → Nén thành file .zip** nén file đang mở thành file `.zip` nằm cạnh file gốc, cùng tên
 nhưng đổi đuôi: `Dư nợ T12.json` → `Dư nợ T12.zip` (file đuôi khác thì thêm `.zip`: `a.txt` →
-`a.txt.zip`). Nếu file `.zip` đã có, chương trình hỏi trước khi ghi đè.
+`a.txt.zip`). Nếu file `.zip` đã có, chương trình hỏi trước khi ghi đè. Nếu file đang có thay đổi chưa
+lưu, cần lưu trước khi nén.
 
 - Bên trong là đúng file gốc: tên file giữ nguyên (kể cả tiếng Việt có dấu), từng byte giữ nguyên
   (kể cả BOM), thời gian sửa đổi giữ nguyên. File JSON sai cấu trúc vẫn nén được.
@@ -196,6 +223,7 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 | Kiểm tra cấu trúc chặt chẽ (`check`), 1 GiB | 2,8–3,4 s (300–380 MiB/s) |
 | Thu gọn 1 GiB / định dạng đẹp 256 MiB | 4,1 s / 1,2–1,4 s |
 | Nén `.zip` 1 GiB (Deflate 9, 4 nhân) | 5,3 s, còn 13,4% |
+| Áp dụng một lần sửa / lưu, file 1 GiB | ~2,6 s / ~0,5 s |
 
 ## Giới hạn đã biết
 
@@ -214,7 +242,9 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 - **Tìm kiếm là so khớp byte thô, phân biệt hoa thường**, áp dụng trên cả key lẫn value. Tìm theo
   dạng đã escape trong file, ví dụ `\"` hay `é`, không theo chuỗi đã decode.
 - **Key trùng trong object**: mỗi key hiển thị như một dòng riêng; lệnh `get` và JSONPath lấy key
-  xuất hiện đầu tiên.
+  xuất hiện đầu tiên. Đổi tên khoá hay thêm phần tử không kiểm tra trùng khoá.
+- **Sửa file lớn tốn RAM**: lần sửa đầu tiên chép toàn bộ dữ liệu vào RAM (file 1 GB cần thêm ~1 GB,
+  lúc áp dụng thay đổi tạm thời ~2 GB). Mỗi lần sửa lập chỉ mục lại toàn bộ (~2,6 s với 1 GiB).
 - **Chỉ hỗ trợ UTF-8.** UTF-8 không hợp lệ trong chuỗi được hiển thị lossy (`�`), không gây lỗi
   khi xem; lệnh kiểm tra cấu trúc báo đó là lỗi.
 - **Định dạng đẹp file lồng rất sâu làm file phình lớn**: mỗi dòng thụt lề theo độ sâu, nên chuỗi

@@ -124,3 +124,12 @@ thời gian mở tăng theo tốc độ đĩa (đo được 6,5 s trên máy ả
   ranh giới khối). So với `flate2` một luồng cùng thư viện: lớn hơn < 1% (test tự động).
 - Kiểm chứng: `unzip -t` "No errors detected", `zipfile.testzip()` của Python không lỗi; tên file,
   kích thước, thời gian sửa đổi đúng.
+
+## Sửa và lưu (release, page cache nóng)
+
+Xoá một phần tử giữa mảng gốc: áp bản vá (chép dữ liệu) + lập chỉ mục lại, rồi lưu ra file.
+
+| File | Áp bản vá | Áp + lập lại chỉ mục | Lưu |
+|---|---:|---:|---:|
+| `mixed` 1,00 GiB | 0,84 s | 2,57 s | 0,52 s |
+| `wide` 256 MiB | 0,18 s | 0,70 s | 0,27 s |

@@ -5,8 +5,33 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use jv_core::edit::History;
+use jv_core::path::resolve;
 use jv_core::preview::Detail;
-use jv_core::{ByteSource, Config, NodeId, Result, StructuralIndex, TreeModel};
+use jv_core::{
+    ByteSource, ChildEntry, Config, NodeId, Result, Segment, StructuralIndex, TreeModel,
+};
+
+/// Số nút đang bung tối đa được khôi phục sau mỗi lần sửa.
+const MAX_RESTORED: usize = 500;
+
+/// Trạng thái hiển thị cần giữ khi dựng lại cây sau khi sửa.
+#[derive(Debug, Clone, Default)]
+pub struct ViewState {
+    /// Đường dẫn các nút đang bung (cha trước con).
+    expanded: Vec<Vec<Segment>>,
+}
+
+/// Trạng thái sửa của file: lịch sử, BOM, dữ liệu đang ở RAM hay vẫn là file gốc.
+#[derive(Debug, Clone, Default)]
+pub struct EditState {
+    /// Lịch sử hoàn tác / làm lại.
+    pub history: History,
+    /// File gốc có BOM UTF-8 (ghi lại khi lưu).
+    pub bom: bool,
+    /// Dữ liệu đã được sửa ít nhất một lần (đang nằm trong RAM, không còn là file gốc).
+    pub in_memory: bool,
+}
 
 /// File đã mở và lập chỉ mục xong.
 pub struct Document {
@@ -18,6 +43,7 @@ pub struct Document {
     /// Dòng cần cuộn tới ở frame kế tiếp (sau điều hướng phím / reveal).
     scroll_to: Option<usize>,
     detail: Option<(NodeId, Detail)>,
+    edit: EditState,
 }
 
 impl Document {
@@ -40,7 +66,68 @@ impl Document {
             selected: TreeModel::ROOT,
             scroll_to: None,
             detail: None,
+            edit: EditState::default(),
         })
+    }
+
+    /// Trạng thái sửa (lịch sử, BOM…).
+    pub fn edit_state(&self) -> &EditState {
+        &self.edit
+    }
+
+    /// Trạng thái sửa, để ghi.
+    pub fn edit_state_mut(&mut self) -> &mut EditState {
+        &mut self.edit
+    }
+
+    /// Thay trạng thái sửa (chuyển từ document cũ sang document dựng lại).
+    pub fn set_edit_state(&mut self, edit: EditState) {
+        self.edit = edit;
+    }
+
+    /// Có thay đổi chưa lưu.
+    pub fn is_dirty(&self) -> bool {
+        self.edit.history.is_dirty()
+    }
+
+    /// Đổi đường dẫn (sau "Lưu thành…").
+    pub fn set_path(&mut self, path: PathBuf) {
+        self.path = path;
+    }
+
+    /// `ChildEntry` của nút đang chọn (`None` với nút nhóm).
+    pub fn selected_entry(&self) -> Option<ChildEntry> {
+        self.tree.entry(self.selected).copied()
+    }
+
+    /// Nút đang chọn là giá trị gốc.
+    pub fn selected_is_root(&self) -> bool {
+        self.selected == TreeModel::ROOT
+    }
+
+    /// Ghi lại các nút đang bung (đang hiển thị) để khôi phục sau khi dựng lại cây.
+    pub fn view_state(&mut self) -> ViewState {
+        let rows = self.tree.visible_rows().to_vec();
+        let expanded = rows
+            .into_iter()
+            .filter(|&id| self.tree.is_expanded(id) && self.tree.entry(id).is_some())
+            .take(MAX_RESTORED)
+            .map(|id| self.tree.segments_of(id))
+            .collect();
+        ViewState { expanded }
+    }
+
+    /// Bung lại các nút theo `view`, rồi chọn và cuộn tới nút chứa `focus`.
+    /// Đường dẫn không còn tồn tại (đã xoá) thì bỏ qua.
+    pub fn restore(&mut self, view: &ViewState, focus: u64) -> Result<()> {
+        for segments in &view.expanded {
+            let Ok(entry) = resolve(self.tree.navigator(), segments) else {
+                continue;
+            };
+            let id = self.tree.reveal(entry.value.start)?;
+            self.tree.expand(id)?;
+        }
+        self.reveal(focus).map(|_| ())
     }
 
     /// Đường dẫn file.

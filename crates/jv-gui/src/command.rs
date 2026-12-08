@@ -4,6 +4,7 @@ use eframe::egui::{self, gui_zoom, Theme, ViewportCommand};
 use jv_core::format::Style;
 
 use crate::app::{JvApp, DONATE_URL};
+use crate::edit::EditKind;
 use crate::tools::Task;
 
 /// Một lệnh có thể gọi từ menu, phím tắt hoặc nút.
@@ -11,6 +12,18 @@ use crate::tools::Task;
 pub enum Command {
     /// Hộp thoại mở file.
     Open,
+    /// Lưu đè file đang mở.
+    Save,
+    /// Lưu dữ liệu đã sửa ra file khác.
+    SaveAs,
+    /// Hoàn tác thao tác sửa gần nhất.
+    Undo,
+    /// Làm lại thao tác vừa hoàn tác.
+    Redo,
+    /// Mở hộp thoại sửa (giá trị, tên khoá, thêm phần tử).
+    Edit(EditKind),
+    /// Xoá nút đang chọn.
+    Delete,
     /// Đưa con trỏ vào ô tìm kiếm.
     Find,
     /// Tìm tiếp chuỗi trong ô tìm kiếm.
@@ -52,8 +65,16 @@ impl Command {
                 app.doc.is_some()
             }
             Command::Check | Command::Export(_) | Command::Zip => {
-                app.doc.is_some() && app.tool.is_none()
+                app.doc.is_some() && app.tool.is_none() && app.edit_job.is_none()
             }
+            Command::Save => app.can_edit() && app.doc.as_ref().is_some_and(|d| d.is_dirty()),
+            Command::SaveAs => {
+                app.can_edit() && app.doc.as_ref().is_some_and(|d| d.edit_state().in_memory)
+            }
+            Command::Undo => app.can_edit() && app.history_can(|h| h.can_undo()),
+            Command::Redo => app.can_edit() && app.history_can(|h| h.can_redo()),
+            Command::Edit(kind) => app.can_open_editor(kind),
+            Command::Delete => app.can_delete(),
             _ => true,
         }
     }
@@ -67,6 +88,21 @@ impl JvApp {
         }
         match cmd {
             Command::Open => self.open_dialog(ctx),
+            Command::Save => self.save(ctx),
+            Command::SaveAs => self.save_as(ctx),
+            Command::Undo => {
+                let repaint = ctx.clone();
+                self.undo(move || repaint.request_repaint());
+            }
+            Command::Redo => {
+                let repaint = ctx.clone();
+                self.redo(move || repaint.request_repaint());
+            }
+            Command::Edit(kind) => self.open_editor(kind),
+            Command::Delete => {
+                let repaint = ctx.clone();
+                self.delete_selected(move || repaint.request_repaint());
+            }
             Command::Find => self.focus_search = true,
             Command::FindNext => {
                 let repaint = ctx.clone();
@@ -105,6 +141,12 @@ impl JvApp {
 /// Phím tắt hiển thị trong menu và bảng phím tắt: (phím, mô tả).
 pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Ctrl+O", "Mở file"),
+    ("Ctrl+S / Ctrl+Shift+S", "Lưu / Lưu thành…"),
+    ("F2", "Sửa giá trị nút đang chọn"),
+    ("Insert", "Thêm phần tử phía sau nút đang chọn"),
+    ("Delete", "Xoá nút đang chọn"),
+    ("Ctrl+Z / Ctrl+Y", "Hoàn tác / làm lại"),
+    ("Ctrl+Enter", "Áp dụng trong hộp thoại sửa"),
     ("Ctrl+F", "Tìm trong file"),
     ("F3", "Tìm tiếp (quay vòng về đầu)"),
     ("Ctrl+C", "Copy đường dẫn JSONPath"),

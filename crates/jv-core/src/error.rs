@@ -92,6 +92,13 @@ pub enum JvError {
         path: PathBuf,
     },
 
+    /// Thao tác sửa không thực hiện được (ví dụ xoá nút gốc, dữ liệu đã đổi).
+    #[error("không sửa được: {reason}")]
+    EditRefused {
+        /// Lý do.
+        reason: &'static str,
+    },
+
     /// Tác vụ bị người dùng huỷ.
     #[error("đã huỷ")]
     Cancelled,
@@ -129,6 +136,7 @@ impl JvError {
             | Self::NoRootValue
             | Self::Output { .. }
             | Self::SameFile { .. }
+            | Self::EditRefused { .. }
             | Self::Cancelled
             | Self::InvalidPath { .. }
             | Self::PathNotFound { .. } => None,
