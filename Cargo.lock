@@ -1880,7 +1880,7 @@ dependencies = [
 
 [[package]]
 name = "jv-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1891,7 +1891,7 @@ dependencies = [
 
 [[package]]
 name = "jv-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -1906,7 +1906,7 @@ dependencies = [
 
 [[package]]
 name = "jv-gui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "eframe",
  "jv-cli",

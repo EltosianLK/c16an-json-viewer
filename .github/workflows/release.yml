@@ -1,4 +1,4 @@
-# Tạo tag `v*` (ví dụ v0.1.0) → build bản Windows 64-bit, đóng gói zip, đính vào GitHub Release.
+# Tạo tag `v*` (ví dụ v0.2.0) → build bản Windows 64-bit, đóng gói zip, đính vào GitHub Release.
 name: Release
 
 on:
@@ -26,8 +26,14 @@ jobs:
           New-Item -ItemType Directory -Path "$dir/icon" -Force | Out-Null
           Copy-Item target/release/c16an-json-viewer.exe, README.md, LICENSE, packaging/HUONG_DAN.txt $dir
           Copy-Item icon/c16an.ico, icon/c16an.svg, icon/c16an-256.png "$dir/icon"
+          # Giấy phép phông Roboto / Roboto Mono nhúng trong exe (SIL OFL 1.1 yêu cầu kèm theo).
+          Copy-Item assets/fonts/OFL.txt "$dir/OFL-fonts.txt"
           Compress-Archive -Path $dir -DestinationPath "c16an-JSON-Viewer-${{ github.ref_name }}-win64.zip"
+          # Bản exe rời: tải về chạy ngay, không cần giải nén.
+          Copy-Item target/release/c16an-json-viewer.exe "c16an-json-viewer-${{ github.ref_name }}-win64.exe"
       - uses: softprops/action-gh-release@v2
         with:
-          files: c16an-JSON-Viewer-*-win64.zip
+          files: |
+            c16an-JSON-Viewer-*-win64.zip
+            c16an-json-viewer-*-win64.exe
           generate_release_notes: true

@@ -265,5 +265,8 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     repo công khai; đọc Arial từ `C:\Windows\Fonts` thì chỉ chạy trên Windows và giao diện khác nhau
     giữa các máy. Không dùng Montserrat: phông tiêu đề, chữ rộng, đọc dữ liệu dày kém. Roboto và
     Roboto Mono (SIL OFL 1.1) được tách bản tĩnh Regular từ bản variable bằng `fontTools` (157 KB +
-    88 KB), có đủ ký tự tiếng Việt và `₫` (test khẳng định không cần phông dự phòng); phông mặc định
-    của egui giữ phía sau để vẽ biểu tượng/emoji.
+    88 KB), có đủ ký tự tiếng Việt dựng sẵn (NFC) và `₫` (test khẳng định không cần phông dự phòng);
+    phông mặc định của egui giữ phía sau để vẽ biểu tượng/emoji. Giới hạn: bản gốc Roboto không có
+    dấu rời U+0302, U+0306, U+031B nên tiếng Việt dạng tổ hợp (NFD) hiển thị dấu sai; chuẩn hoá sang
+    NFC khi hiển thị là hướng xử lý nếu gặp nhiều (chưa làm, YAGNI). Bản zip phát hành kèm
+    `OFL-fonts.txt` theo yêu cầu của giấy phép.

@@ -30,8 +30,10 @@ Các quyết định thiết kế ghi trong [`DECISIONS.md`](DECISIONS.md); số
 
 ## Tải về
 
-Bản Windows 64-bit dựng sẵn có ở trang **Releases** của repo: tải `c16an-JSON-Viewer-…-win64.zip`,
-giải nén rồi chạy `c16an-json-viewer.exe` (không cần cài đặt).
+Bản Windows 64-bit dựng sẵn có ở trang **Releases** của repo (không cần cài đặt):
+- `c16an-json-viewer-…-win64.exe`: tải về chạy ngay.
+- `c16an-JSON-Viewer-…-win64.zip`: exe kèm hướng dẫn, giấy phép, biểu tượng; giải nén rồi chạy
+  `c16an-json-viewer.exe`.
 
 ## Build
 
@@ -248,6 +250,9 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
   xuất hiện đầu tiên. Đổi tên khoá hay thêm phần tử không kiểm tra trùng khoá.
 - **Sửa file lớn tốn RAM**: lần sửa đầu tiên chép toàn bộ dữ liệu vào RAM (file 1 GB cần thêm ~1 GB,
   lúc áp dụng thay đổi tạm thời ~2 GB). Mỗi lần sửa lập chỉ mục lại toàn bộ (~2,6 s với 1 GiB).
+- **Chữ tiếng Việt dạng tổ hợp (NFD)**, tức chữ cái + dấu rời (hay gặp ở file tạo trên macOS), có
+  thể hiển thị dấu ^, ˘ và móc của ơ/ư sai chỗ: phông Roboto không có các dấu rời này. Dữ liệu vẫn
+  giữ nguyên; dạng thường gặp (dựng sẵn, NFC) hiển thị đầy đủ.
 - **Chỉ hỗ trợ UTF-8.** UTF-8 không hợp lệ trong chuỗi được hiển thị lossy (`�`), không gây lỗi
   khi xem; lệnh kiểm tra cấu trúc báo đó là lỗi.
 - **Định dạng đẹp file lồng rất sâu làm file phình lớn**: mỗi dòng thụt lề theo độ sâu, nên chuỗi
@@ -274,7 +279,7 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 
 - Mỗi lần push lên `main` hoặc mở pull request, GitHub Actions chạy `cargo fmt --check`, `clippy` và
   `cargo test` trên Linux và Windows (`.github/workflows/ci.yml`).
-- Phát hành: tạo tag dạng `v0.1.0` rồi push tag (`git tag v0.1.0 && git push origin v0.1.0`).
+- Phát hành: tạo tag dạng `v0.2.0` rồi push tag (`git tag v0.2.0 && git push origin v0.2.0`).
   Workflow `release.yml` build bản Windows, đóng gói zip (exe, icon, README, LICENSE,
   `packaging/HUONG_DAN.txt`) và đính vào trang Releases.
 
@@ -289,4 +294,5 @@ Nếu c16an JSON Viewer giúp ích cho bạn, mời tác giả một ly cafe ☕
 MIT — xem [`LICENSE`](LICENSE).
 
 Phông chữ nhúng trong ứng dụng: Roboto và Roboto Mono (© The Roboto Project Authors), giấy phép
-SIL Open Font License 1.1 — xem [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt).
+SIL Open Font License 1.1 — xem [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) (trong bản zip phát
+hành: `OFL-fonts.txt`).
