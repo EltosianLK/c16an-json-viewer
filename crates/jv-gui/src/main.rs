@@ -1,4 +1,6 @@
 //! `jv-gui` (c16an JSON Viewer) — xem file JSON rất lớn. Dùng: `jv-gui [file.json]`.
+// Bản release trên Windows: không mở cửa sổ console kèm theo GUI.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
 mod document;

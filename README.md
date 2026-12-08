@@ -34,6 +34,15 @@ cargo build --release
 # binary: target/release/jv-gui, target/release/jv-cli
 ```
 
+**Windows:** build trực tiếp bằng `cargo build --release` trên Windows, hoặc build chéo từ Linux:
+
+```bash
+rustup target add x86_64-pc-windows-gnu && sudo apt install gcc-mingw-w64-x86-64
+cargo build --release --target x86_64-pc-windows-gnu
+```
+
+File `.exe` chỉ cần các DLL có sẵn của Windows 10/11; GUI dùng DirectX 12 hoặc Vulkan.
+
 **Linux:** GUI dùng renderer wgpu nên lúc chạy cần `libxkbcommon-x11` và driver Vulkan hoặc OpenGL.
 Ví dụ trên Debian/Ubuntu: `sudo apt install libxkbcommon-x11-0 mesa-vulkan-drivers`.
 Hộp thoại mở file (rfd) dùng xdg-desktop-portal, không có thì dùng `zenity`. Nếu thiếu cả hai, vẫn
