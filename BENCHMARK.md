@@ -179,3 +179,14 @@ lập checkpoint (được cache).
 
 10.000 kết quả là giới hạn mặc định (còn nữa). Câu tìm toàn nguyên âm không neo được bằng `memchr`
 nên quét bằng bảng tra (trước khi có bảng tra: 3,86 s).
+
+## Xuất CSV (`csv`, release, page cache nóng)
+
+| File | Mảng | Dòng × cột | Kết quả | Thời gian |
+|---|---|---:|---:|---:|
+| object 251 MiB (sinh bằng script) | `$.items`: object có `addr` lồng, mảng `tags` | 2.000.000 × 7 | 137 MiB CSV | 3,0–3,1 s (~84 MiB/s) |
+| `mixed` 1,00 GiB | `$.data`: số, chuỗi, mảng, object xen kẽ | 71.559.563 × 3 | 983 MiB CSV | 12,6–13,8 s |
+
+Thời gian gồm cả lập chỉ mục (~0,4 s / ~2 s). Theo callgrind, thời gian trải đều cho duyệt phần tử
+(`ChildIter`), làm phẳng, kiểm tra UTF-8, băm tên cột và ghi đệm; không có điểm nghẽn đơn lẻ. GUI: mở
+bảng `$.data` (lấy mẫu + lập checkpoint ở luồng nền) ~1 s; `End` tới dòng 71.559.562 tức thì.

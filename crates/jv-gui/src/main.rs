@@ -14,6 +14,7 @@ mod document;
 mod edit;
 mod job;
 mod results;
+mod table_view;
 mod theme;
 mod tools;
 #[cfg(test)]

@@ -36,6 +36,10 @@ pub enum Command {
     ToggleMatchCase,
     /// Bật / tắt bỏ dấu tiếng Việt khi tìm.
     ToggleAccents,
+    /// Xem mảng đang chọn dạng bảng / về cây.
+    ToggleTable,
+    /// Xuất bảng đang xem ra CSV.
+    ExportCsv,
     /// Copy JSONPath của nút đang chọn.
     CopyPath,
     /// Copy giá trị raw của nút đang chọn.
@@ -72,6 +76,17 @@ impl Command {
                 app.doc.is_some() && !app.search.query.is_empty()
             }
             Command::FindPrev => app.results_active(),
+            Command::ToggleTable => {
+                app.table.is_some()
+                    || app
+                        .doc
+                        .as_ref()
+                        .and_then(|d| d.selected_entry())
+                        .is_some_and(|e| e.kind == jv_core::ValueKind::Array)
+            }
+            Command::ExportCsv => {
+                app.tool.is_none() && app.table.as_ref().is_some_and(|t| t.table.is_some())
+            }
             Command::Find | Command::CopyPath | Command::CopyValue | Command::CollapseAll => {
                 app.doc.is_some()
             }
@@ -133,6 +148,11 @@ impl JvApp {
                 let repaint = ctx.clone();
                 self.start_find_all(move || repaint.request_repaint());
             }
+            Command::ToggleTable => {
+                let repaint = ctx.clone();
+                self.toggle_table(move || repaint.request_repaint());
+            }
+            Command::ExportCsv => self.export_csv(ctx),
             Command::CopyPath => self.copy_path(ctx),
             Command::CopyValue => self.copy_value(ctx),
             Command::Check => {
@@ -178,6 +198,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("F3 / Shift+F3", "Kết quả kế / trước trong bảng Tìm tất cả"),
     ("Alt+C", "Bật / tắt phân biệt hoa thường khi tìm"),
     ("Alt+D", "Bật / tắt bỏ dấu khi tìm (ha noi khớp Hà Nội)"),
+    ("Ctrl+T", "Xem mảng đang chọn dạng bảng / về cây"),
     ("Ctrl+C", "Copy đường dẫn JSONPath"),
     ("F7", "Kiểm tra cấu trúc JSON (báo dòng, cột lỗi)"),
     ("↑ / ↓", "Chọn dòng trên / dưới"),

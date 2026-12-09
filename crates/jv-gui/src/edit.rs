@@ -418,7 +418,7 @@ impl JvApp {
         // Không khôi phục được cây (hiếm) thì vẫn giữ dữ liệu đã sửa, chỉ mất trạng thái bung.
         let _ = doc.restore(view, focus);
         self.doc = Some(doc);
-        self.search.invalidate();
+        self.forget_offsets();
         Ok(msg)
     }
 

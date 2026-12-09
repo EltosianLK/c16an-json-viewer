@@ -321,3 +321,17 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     bấm `Alt+C` (có từ v0.3.0) hay `Alt+D` lúc con trỏ ở ô tìm kiếm vừa bật tuỳ chọn vừa thêm chữ vào
     câu tìm. `shortcut()` bỏ các sự kiện `Text` của frame khi một phím tắt có Alt khớp (`AltGr` = Ctrl+Alt
     không khớp `matches_exact(ALT)` nên gõ ký tự bằng AltGr không bị ảnh hưởng).
+92. **Xem dạng bảng + xuất CSV (`Ctrl+T`, CLI `csv`).** Lõi `table::Table` chỉ đọc qua `Navigator`:
+    cột là hợp khoá của 1.000 phần tử đầu (tối đa 1.000 cột — khoá động như mã làm khoá sẽ sinh vô số
+    cột), object lồng làm phẳng tới 4 cấp bằng ngăn xếp, không đệ quy. Không quét cả mảng để tìm đủ
+    cột vì mảng hàng chục triệu phần tử mất nhiều giây chỉ để mở bảng; thay vào đó ghi rõ "cột lấy từ
+    N phần tử đầu" (`table::warnings`, dùng chung GUI và CLI). CSV ghi dạng luồng qua
+    `write_atomically` (file tạm rồi đổi tên), UTF-8 có BOM, CRLF, RFC 4180; chuỗi không có escape
+    ghi thẳng từ dữ liệu không cấp phát. Khoá trùng: lấy lần đầu, như `get`. GUI dựng bảng và lập
+    checkpoint ở luồng nền; **cuộn dọc tự làm theo chỉ số dòng `u64`** với thanh cuộn riêng
+    (`Slider` theo `f64`), không dùng `ScrollArea` dọc vì toạ độ `f32` của egui chỉ chính xác tới ~16,7
+    triệu px (~760.000 dòng) — mảng 71,5 triệu phần tử cuộn tới cuối vẫn đúng từng dòng. Mỗi frame
+    chỉ đọc các dòng đang thấy (`rows_range`: một lần `nth_child` rồi duyệt tiếp), có cache theo dải
+    dòng. Khi đang xem bảng, phím điều hướng đi theo dòng của bảng và chọn luôn phần tử trên cây.
+    Bảng bị đóng ở mọi chỗ thay tài liệu (`forget_offsets`, cùng chỗ xoá kết quả tìm). Đã thử bỏ băm
+    tên cột cho phần tử không phải object: không nhanh hơn đo được, bỏ (KISS).

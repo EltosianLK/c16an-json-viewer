@@ -5,12 +5,14 @@
 //! và hiện trong cửa sổ "Lỗi cấu trúc JSON", cây tự nhảy tới nút chứa lỗi.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use eframe::egui::{self, Frame, Key, RichText, Window};
 use jv_core::archive::{self, ZipSummary};
 use jv_core::format::{self, Style, Summary};
 use jv_core::location::Diagnostic;
 use jv_core::preview::{group_digits, human_size};
+use jv_core::table::{self, Table};
 use jv_core::JvError;
 
 use crate::app::{file_name, JvApp};
@@ -27,6 +29,15 @@ pub enum Outcome {
     Zipped(ZipSummary),
     /// Đã lưu dữ liệu đã sửa.
     Saved,
+    /// Đã xuất bảng ra CSV: số dòng, cột và lưu ý.
+    Csv {
+        /// Số dòng dữ liệu.
+        rows: u64,
+        /// Số cột.
+        columns: usize,
+        /// Lưu ý (thiếu cột, vượt giới hạn Excel).
+        warnings: Vec<String>,
+    },
 }
 
 /// Việc công cụ cần làm.
@@ -40,13 +51,17 @@ pub enum Task {
     Zip(PathBuf),
     /// Lưu dữ liệu đã sửa ra file.
     Save(PathBuf),
+    /// Xuất bảng ra file CSV.
+    Csv(PathBuf, Arc<Table>),
 }
 
 impl Task {
     fn out(&self) -> Option<PathBuf> {
         match self {
             Task::Check => None,
-            Task::Export(path, _) | Task::Zip(path) | Task::Save(path) => Some(path.clone()),
+            Task::Export(path, _) | Task::Zip(path) | Task::Save(path) | Task::Csv(path, _) => {
+                Some(path.clone())
+            }
         }
     }
 
@@ -56,6 +71,7 @@ impl Task {
             Task::Export(path, _) => format!("Đang xuất {}", file_name(path)),
             Task::Zip(path) => format!("Đang nén thành {}", file_name(path)),
             Task::Save(path) => format!("Đang lưu {}", file_name(path)),
+            Task::Csv(path, _) => format!("Đang xuất {}", file_name(path)),
         }
     }
 }
@@ -87,7 +103,11 @@ impl JvApp {
         let input = doc.path().to_path_buf();
         let bom = doc.edit_state().bom;
         let out = task.out();
-        let job = Job::spawn(task.label(), doc.len(), notify, move |progress, cancel| {
+        let total = match &task {
+            Task::Csv(_, table) => table.byte_len(),
+            _ => doc.len(),
+        };
+        let job = Job::spawn(task.label(), total, notify, move |progress, cancel| {
             let bytes = nav.bytes();
             let result = match &task {
                 Task::Check => format::validate(bytes, progress, cancel),
@@ -100,6 +120,14 @@ impl JvApp {
                 }
                 Task::Save(path) => {
                     return jv_core::edit::save(bytes, bom, path).map(|()| Outcome::Saved);
+                }
+                Task::Csv(path, table) => {
+                    let rows = table::csv_to_file(&nav, table, path, progress, cancel)?;
+                    return Ok(Outcome::Csv {
+                        rows,
+                        columns: table.columns().len(),
+                        warnings: table::warnings(table),
+                    });
                 }
             };
             match result {
@@ -189,6 +217,22 @@ impl JvApp {
                 if let Some(path) = out {
                     self.on_saved(path, secs);
                 }
+            }
+            Ok(Outcome::Csv {
+                rows,
+                columns,
+                warnings,
+            }) => {
+                let name = out.as_deref().map_or_else(String::new, file_name);
+                let mut msg = format!(
+                    "Đã xuất {name}: {} dòng × {columns} cột trong {secs:.2} s.",
+                    group_digits(rows)
+                );
+                for w in warnings {
+                    msg.push(' ');
+                    msg.push_str(&w);
+                }
+                self.set_status(&msg, false);
             }
             Ok(Outcome::Invalid(diag)) => self.show_error(diag, true),
             Err(JvError::Cancelled) => self.set_status("Đã huỷ.", false),

@@ -158,8 +158,8 @@ Dùng chung lớp duyệt mảng với tính năng 2 và 3.
 
 1. [x] Chốt phạm vi: không làm NDJSON và che trường nhạy cảm; thêm so sánh hai file (v0.6). File
    thường dưới 5 GB, lớn nhất khoảng 20 GB, nên cache chỉ mục và song song tiếp tục hoãn.
-2. [ ] v0.4: tìm không dấu.
-3. [ ] v0.4: xem dạng bảng + xuất CSV (GUI và CLI).
+2. [x] v0.4: tìm không dấu.
+3. [x] v0.4: xem dạng bảng + xuất CSV (GUI và CLI).
 4. [ ] v0.5: lớp duyệt mảng dùng chung, rồi lọc theo điều kiện và thống kê trường.
 5. [ ] v0.6: so sánh hai file theo khoá (GUI + CLI `diff`).
 6. [ ] Đo trên file khoảng 20 GB: thời gian mở, RAM chỉ mục.

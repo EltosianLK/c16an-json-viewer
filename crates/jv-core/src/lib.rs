@@ -19,6 +19,7 @@ mod progress;
 pub mod scan;
 pub mod search;
 pub mod source;
+pub mod table;
 mod token;
 pub mod tree;
 

@@ -43,6 +43,22 @@ pub fn preview(nav: &Navigator, entry: &ChildEntry, max_chars: usize) -> String 
     }
 }
 
+/// Một ô bảng: như [`preview`] nhưng chuỗi không có `"`, object / array hiện nội dung thô
+/// (`[1,2]`) thay vì số phần tử. Tối đa `max_chars` ký tự.
+pub fn cell_preview(nav: &Navigator, entry: &ChildEntry, max_chars: usize) -> String {
+    let raw = slice(nav.bytes(), entry.value);
+    match entry.kind {
+        ValueKind::String => string_preview(nav.bytes(), entry.value, max_chars),
+        _ => {
+            let budget = (max_chars * MAX_BYTES_PER_CHAR) as u64;
+            let shown = raw_prefix(raw, budget);
+            let text = String::from_utf8_lossy(shown);
+            let one = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            one_line(&one, max_chars, shown.len() < raw.len())
+        }
+    }
+}
+
 /// Nội dung chi tiết của một giá trị.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Detail {

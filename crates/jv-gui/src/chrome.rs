@@ -92,6 +92,12 @@ impl JvApp {
     }
 
     fn view_menu(&self, ui: &mut Ui, picked: &mut Option<Command>) {
+        let table = if self.table.is_some() {
+            "Về dạng cây"
+        } else {
+            "Xem dạng bảng"
+        };
+        self.item(ui, Command::ToggleTable, table, "Ctrl+T", picked);
         self.item(ui, Command::CollapseAll, "Thu gọn tất cả", "", picked);
         ui.separator();
         let theme = ui.ctx().theme();
@@ -130,6 +136,7 @@ impl JvApp {
                 );
             }
         });
+        self.item(ui, Command::ExportCsv, "Xuất bảng ra CSV…", "", picked);
         ui.separator();
         self.item(ui, Command::Zip, "Nén thành file .zip", "", picked);
     }

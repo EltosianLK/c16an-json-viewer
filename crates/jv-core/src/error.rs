@@ -118,6 +118,13 @@ pub enum JvError {
         /// Tiền tố đường dẫn tới đoạn không tìm thấy (gồm đoạn đó).
         path: String,
     },
+
+    /// Bảng chỉ dựng được từ mảng.
+    #[error("cần một mảng để xem dạng bảng, nhưng giá trị là {kind}")]
+    NotArray {
+        /// Loại giá trị thực tế (`object`, `chuỗi`…).
+        kind: &'static str,
+    },
 }
 
 impl JvError {
@@ -139,7 +146,8 @@ impl JvError {
             | Self::EditRefused { .. }
             | Self::Cancelled
             | Self::InvalidPath { .. }
-            | Self::PathNotFound { .. } => None,
+            | Self::PathNotFound { .. }
+            | Self::NotArray { .. } => None,
         }
     }
 }

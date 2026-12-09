@@ -871,3 +871,77 @@ fn alt_shortcuts_do_not_type_into_search_box() {
     assert_eq!(h.app.search.query, "ha noi");
     assert!(h.app.search.ignore_accents && h.app.search.match_case);
 }
+
+#[test]
+fn ctrl_t_shows_array_as_table_and_exports_csv() {
+    let s = r#"[{"id":1,"ten":"Hà Nội","addr":{"city":"HN"}},{"id":2,"ten":"a,b"}]"#;
+    let mut h = Harness::with_json(s);
+    h.press(Key::T, Modifiers::COMMAND);
+    h.run_until(|a| a.table.as_ref().is_some_and(|t| t.table.is_some()));
+    let table = h.app.table.as_ref().unwrap().table.clone().unwrap();
+    assert_eq!(table.columns(), ["id", "ten", "addr.city"]);
+    h.frame(vec![]);
+    let nav = h.app.doc.as_ref().unwrap().tree().shared_navigator();
+    let rows = table.rows_range(&nav, 1..2, 80).unwrap();
+    h.app.pick_row(rows[0].0);
+    assert_eq!(h.selected_path(), "$[1]");
+    assert!(h.app.status.text.contains("$[1]"), "{}", h.app.status.text);
+
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("t.csv");
+    h.app.start_tool(Task::Csv(out.clone(), table), || {});
+    h.run_until(|a| a.tool.is_none());
+    assert_eq!(
+        std::fs::read_to_string(&out).unwrap(),
+        "\u{FEFF}id,ten,addr.city\r\n1,Hà Nội,HN\r\n2,\"a,b\",\r\n"
+    );
+    assert!(
+        h.app.status.text.contains("2 dòng × 3 cột"),
+        "{}",
+        h.app.status.text
+    );
+    h.press(Key::T, Modifiers::COMMAND);
+    assert!(h.app.table.is_none(), "Ctrl+T lần nữa: về cây");
+}
+
+#[test]
+fn table_needs_array_and_closes_when_data_changes() {
+    let mut h = Harness::with_json(r#"{"a":[1,2]}"#);
+    assert!(!crate::command::Command::ToggleTable.enabled(&h.app));
+    let doc = h.app.doc.as_mut().unwrap();
+    doc.reveal(5).unwrap();
+    assert_eq!(h.selected_path(), "$.a");
+    h.press(Key::T, Modifiers::COMMAND);
+    h.run_until(|a| a.table.as_ref().is_some_and(|t| t.table.is_some()));
+    assert_eq!(h.app.table.as_ref().unwrap().path, "$.a");
+    h.frame(vec![]);
+    h.app.forget_offsets();
+    assert!(h.app.table.is_none());
+}
+
+#[test]
+fn arrow_keys_move_through_table_rows() {
+    let items: Vec<String> = (0..50).map(|i| format!("{{\"n\":{i}}}")).collect();
+    let mut h = Harness::with_json(&format!("[{}]", items.join(",")));
+    h.press(Key::T, Modifiers::COMMAND);
+    h.run_until(|a| a.table.as_ref().is_some_and(|t| t.table.is_some()));
+    h.frame(vec![]);
+    h.press(Key::End, Modifiers::NONE);
+    assert_eq!(h.selected_path(), "$[49]", "End khi chưa chọn dòng nào");
+    h.press(Key::Home, Modifiers::NONE);
+    h.press(Key::ArrowDown, Modifiers::NONE);
+    h.press(Key::ArrowDown, Modifiers::NONE);
+    assert_eq!(h.selected_path(), "$[2]");
+    h.press(Key::ArrowUp, Modifiers::NONE);
+    assert_eq!(h.selected_path(), "$[1]");
+    h.press(Key::End, Modifiers::NONE);
+    assert_eq!(h.selected_path(), "$[49]");
+    assert_eq!(h.app.table.as_ref().unwrap().selected, Some(49));
+    h.press(Key::ArrowDown, Modifiers::NONE);
+    assert_eq!(h.selected_path(), "$[49]", "dừng ở dòng cuối");
+    h.press(Key::Home, Modifiers::NONE);
+    assert_eq!(h.selected_path(), "$[0]");
+    h.press(Key::PageDown, Modifiers::NONE);
+    let after_page = h.app.table.as_ref().unwrap().selected.unwrap();
+    assert!(after_page > 1, "PageDown nhảy cả trang: {after_page}");
+}

@@ -72,7 +72,9 @@ impl JvApp {
                 .show(ui, |ui| self.detail_panel(ui, &pal));
         }
         CentralPanel::default().show(ui, |ui| {
-            if self.doc.is_some() {
+            if self.table.is_some() {
+                self.table_panel(ui, &pal);
+            } else if self.doc.is_some() {
                 self.tree_panel(ui, &pal);
             } else {
                 self.welcome(ui, &pal);
@@ -266,7 +268,8 @@ impl JvApp {
         ui.add(Label::new(RichText::new(doc.selected_path()).monospace()).wrap());
         ui.label(RichText::new(info).color(pal.muted));
         ui.add_space(4.0);
-        let (copy_path, copy_value) = ui
+        let is_array = matches!(row.kind, RowKind::Value(ValueKind::Array));
+        let (copy_path, copy_value, table) = ui
             .horizontal(|ui| {
                 let path = ui
                     .button("Copy đường dẫn")
@@ -275,7 +278,13 @@ impl JvApp {
                 let value = ui
                     .add_enabled(has_value, Button::new("Copy giá trị"))
                     .clicked();
-                (path, value)
+                let table = is_array
+                    && self.table.is_none()
+                    && ui
+                        .button("Xem dạng bảng")
+                        .on_hover_text("Ctrl+T — mỗi phần tử một dòng, xuất được CSV")
+                        .clicked();
+                (path, value, table)
             })
             .inner;
         let edit_cmd = self.edit_buttons(ui);
@@ -301,6 +310,9 @@ impl JvApp {
         }
         if copy_value {
             self.run(Command::CopyValue, &ctx);
+        }
+        if table {
+            self.run(Command::ToggleTable, &ctx);
         }
         if let Some(cmd) = edit_cmd {
             self.run(cmd, &ctx);

@@ -15,6 +15,7 @@ use crate::document::Document;
 use crate::edit::{EditJob, Editor};
 use crate::job::Job;
 use crate::results::Results;
+use crate::table_view::TableView;
 use crate::tools::{ErrorReport, ToolJob};
 
 /// Tên ứng dụng (tiêu đề cửa sổ).
@@ -112,6 +113,8 @@ pub struct JvApp {
     /// Tên file mở gần nhất (để ghi trên cửa sổ lỗi khi mở thất bại).
     pub last_opened: String,
     pub search: Search,
+    /// Bảng đang xem (Ctrl+T) thay cho cây.
+    pub table: Option<TableView>,
     pub status: Status,
     /// Yêu cầu focus ô tìm kiếm ở frame kế tiếp (Ctrl+F).
     pub focus_search: bool,
@@ -139,6 +142,7 @@ impl JvApp {
             report: None,
             last_opened: String::new(),
             search: Search::default(),
+            table: None,
             status: Status {
                 text: "Mở file JSON (Ctrl+O) hoặc kéo-thả vào cửa sổ.".into(),
                 error: false,
@@ -209,6 +213,7 @@ impl JvApp {
             }
         }
         self.poll_find_all();
+        self.poll_table();
         self.poll_edit_job();
         if let Some(result) = self.tool.as_mut().and_then(|t| t.job.poll()) {
             if let Some(t) = self.tool.take() {
@@ -223,7 +228,12 @@ impl JvApp {
         let search = self.search.job.take().is_some();
         let edit = self.edit_job.take().is_some();
         let all = self.search.results.as_mut().is_some_and(Results::stop);
-        if loading | search | edit | all | self.tool.take().is_some() {
+        // Bảng còn đang dựng thì đóng luôn (drop job = huỷ).
+        let table = self.table.as_ref().is_some_and(|t| t.job.is_some());
+        if table {
+            self.table = None;
+        }
+        if loading | search | edit | all | table | self.tool.take().is_some() {
             self.set_status("Đã huỷ.", false);
         }
     }
@@ -268,7 +278,13 @@ impl JvApp {
         self.report = None;
         self.editor = None;
         self.edit_job = None;
+        self.forget_offsets();
+    }
+
+    /// Bỏ mọi thứ gắn với offset của dữ liệu cũ (kết quả tìm, bảng). Gọi ở mọi chỗ thay tài liệu.
+    pub fn forget_offsets(&mut self) {
         self.search.invalidate();
+        self.table = None;
     }
 
     fn on_search_done(&mut self, result: Result<Option<u64>, JvError>, query: String) {
@@ -350,6 +366,7 @@ impl JvApp {
             (keys.find_next, Command::FindNext),
             (keys.match_case, Command::ToggleMatchCase),
             (keys.accents, Command::ToggleAccents),
+            (keys.table, Command::ToggleTable),
             (keys.copy, Command::CopyPath),
             (keys.check, Command::Check),
             (keys.save, Command::Save),
@@ -372,6 +389,9 @@ impl JvApp {
     }
 
     fn navigate(&mut self, keys: &Keys) -> jv_core::Result<()> {
+        if self.table.is_some() {
+            return self.navigate_table(keys);
+        }
         let Some(doc) = self.doc.as_mut() else {
             return Ok(());
         };
@@ -402,6 +422,38 @@ impl JvApp {
         Ok(())
     }
 
+    /// Phím điều hướng khi đang xem bảng: đi theo dòng của bảng.
+    fn navigate_table(&mut self, keys: &Keys) -> jv_core::Result<()> {
+        let (Some(view), Some(doc)) = (self.table.as_mut(), self.doc.as_ref()) else {
+            return Ok(());
+        };
+        let page = view.page();
+        let delta = [
+            (keys.up, -1),
+            (keys.down, 1),
+            (keys.page_up, -page),
+            (keys.page_down, page),
+            (keys.home, i64::MIN),
+            (keys.end, i64::MAX),
+        ]
+        .into_iter()
+        .filter(|(pressed, _)| *pressed)
+        .map(|(_, d)| d)
+        .fold(0i64, i64::saturating_add);
+        let pressed = keys.up | keys.down | keys.page_up | keys.page_down | keys.home | keys.end;
+        let (Some(table), true) = (view.table.clone(), pressed) else {
+            return Ok(());
+        };
+        let Some(row) = view.move_selection(delta) else {
+            return Ok(());
+        };
+        let nav = doc.tree().shared_navigator();
+        if let Some((entry, _)) = table.rows_range(&nav, row..row + 1, 1)?.pop() {
+            self.pick_row(entry);
+        }
+        Ok(())
+    }
+
     /// Đặt dòng trạng thái.
     pub fn set_status(&mut self, text: &str, error: bool) {
         self.status = Status {
@@ -424,6 +476,7 @@ struct Keys {
     find_prev: bool,
     match_case: bool,
     accents: bool,
+    table: bool,
     copy: bool,
     check: bool,
     save: bool,
@@ -457,6 +510,7 @@ impl Keys {
             save_as: shortcut(i, M::COMMAND | M::SHIFT, Key::S),
             match_case: shortcut(i, M::ALT, Key::C),
             accents: shortcut(i, M::ALT, Key::D),
+            table: shortcut(i, M::COMMAND, Key::T),
             ..Keys::default()
         };
         if typing {

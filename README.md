@@ -95,6 +95,7 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 | `Alt+C` | Bật / tắt phân biệt hoa thường khi tìm (nút **Aa**) |
 | `Alt+D` | Bật / tắt bỏ dấu khi tìm (nút **Bỏ dấu**) |
 | `F3` / `Shift+F3` (bảng Tìm tất cả đang mở) | Kết quả kế tiếp / trước đó trong bảng |
+| `Ctrl+T` | Xem mảng đang chọn dạng bảng / về cây |
 | `Ctrl+C` | Copy JSONPath của nút đang chọn |
 | `F7` | Kiểm tra cấu trúc JSON (báo dòng, cột lỗi) |
 | `F2` | Sửa giá trị nút đang chọn |
@@ -108,9 +109,9 @@ Thanh menu:
 - **Tệp**: Mở file…, Lưu, Lưu thành…, Thoát.
 - **Sửa**: Hoàn tác, Làm lại, Sửa giá trị…, Đổi tên khoá…, Thêm phần tử phía sau…, Thêm phần tử
   vào cuối…, Xoá, Tìm…, Tìm tiếp, Tìm tất cả, Phân biệt hoa thường, Bỏ dấu, Copy đường dẫn, Copy giá trị.
-- **Xem**: Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
+- **Xem**: Xem dạng bảng / Về dạng cây (`Ctrl+T`), Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
 - **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
-  (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Nén thành file .zip.
+  (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Xuất bảng ra CSV…, Nén thành file .zip.
 - **Trợ giúp**: bảng phím tắt, mời tác giả ly cafe (mở trang MoMo).
 
 Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm xám.
@@ -150,6 +151,22 @@ Panel bên phải hiển thị đường dẫn, kiểu và kích thước của 
 pretty-print, giữ nguyên thứ tự khoá và cách viết số/chuỗi gốc; giá trị lớn hơn chỉ hiện 64 KB raw
 đầu tiên. Nút **Copy giá trị** copy giá trị raw, tối
 đa 16 MB.
+
+### Xem dạng bảng và xuất CSV
+
+Chọn một mảng (array) rồi bấm **Xem dạng bảng** ở panel chi tiết hoặc `Ctrl+T`: mỗi phần tử là một
+dòng, bảng thay chỗ cây.
+- **Cột** là các khoá của 1.000 phần tử đầu, theo thứ tự gặp; object lồng thành cột `addr.city` (tới 4
+  cấp), mảng con nằm nguyên trong một ô (`["a","b"]`). Phần tử không phải object nằm ở cột
+  `(giá trị)`. Khoá chỉ xuất hiện sau 1.000 phần tử đầu không có cột — bảng ghi rõ lưu ý này.
+- Cuộn bằng bánh xe, thanh cuộn bên phải (kéo tới bất kỳ đâu, kể cả mảng hàng chục triệu phần tử) hoặc
+  `↑` `↓` `PageUp` `PageDown` `Home` `End`. Nhấp một dòng để xem phần tử đó ở panel chi tiết; **Về cây**
+  (`Ctrl+T`) thì cây đã chọn sẵn phần tử đó.
+- **Xuất CSV…** ghi cả mảng ra file `.csv` ở luồng nền (có tiến độ, huỷ được): UTF-8 có BOM để Excel
+  mở thẳng không lỗi tiếng Việt, phân cách dấu phẩy. Chuỗi ghi nội dung đã giải mã, `null` và khoá
+  thiếu thành ô trống, số ghi nguyên văn. Excel chỉ mở được 1.048.575 dòng dữ liệu đầu; file vẫn ghi đủ.
+  Lưu ý Excel tự đổi chuỗi toàn chữ số (`00123` → `123`) khi mở trực tiếp: muốn giữ số 0 đầu, dùng
+  **Data → From Text/CSV** và đặt cột đó là Text.
 
 ### Kiểm tra cấu trúc, thu gọn và định dạng đẹp
 
@@ -234,6 +251,10 @@ c16an-json-viewer find data.json '"KH0001"' --limit 100  # khớp chính xác, t
 c16an-json-viewer find -i data.json 'hà nội'             # không phân biệt hoa thường
 c16an-json-viewer find -i -a data.json 'ha noi'          # và bỏ dấu (khớp "Hà Nội", NFC lẫn NFD)
 
+# Xuất một mảng ra CSV (UTF-8 có BOM, mở thẳng bằng Excel); mặc định data.csv cạnh file gốc
+c16an-json-viewer csv data.json '$.items'
+c16an-json-viewer csv data.json '$' -o D:\gui-di\bang.csv     # mảng ở gốc
+
 # In giá trị raw theo JSONPath (dán được đường dẫn copy từ GUI)
 c16an-json-viewer get data.json '$.data[60000006].k'
 c16an-json-viewer get data.json "\$.meta['ghi_chú']"
@@ -267,6 +288,7 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 | Thu gọn 1 GiB / định dạng đẹp 256 MiB | 4,1 s / 1,2–1,4 s |
 | Nén `.zip` 1 GiB (Deflate 9, 4 nhân) | 5,3 s, còn 13,4% |
 | Áp dụng một lần sửa / lưu, file 1 GiB | ~2,6 s / ~0,5 s |
+| Xuất CSV mảng 2 triệu object (251 MiB) / 71,5 triệu phần tử (924 MiB) | 3,0 s / 12,6–13,8 s |
 
 ## Giới hạn đã biết
 
