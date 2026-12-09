@@ -278,3 +278,14 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     thêm; tìm hết 256 MiB không thấy mất 0,04 s, lần đầu xác minh trong mảng 20 triệu phần tử 0,3 s
     (lập checkpoint, được cache). `find_in_range` / `find_wrapping` dùng chung lõi
     `find_matching_*` với hàm `accept` (DRY).
+88. **Tìm tất cả = bảng kết quả dưới cây, giới hạn 10.000 kết quả.** Lõi `Query::find_all` dùng lại
+    bộ tìm ứng viên của #87, gửi từng kết quả qua callback (GUI đẩy vào `Arc<Mutex<Vec<Hit>>>` và rút
+    ra mỗi frame, nên kết quả hiện dần; CLI `find` in thẳng ra stdout). Mỗi nút chỉ tính một lần:
+    khớp trong khoá hoặc giá trị vô hướng thì nhảy tới cuối khoá/giá trị đó (chuỗi 100 MB có hàng
+    triệu chỗ khớp chỉ tốn một lần định vị). Định vị dùng `Navigator::locator()`: giữ chuỗi nút cha
+    của kết quả trước, kết quả sau chỉ đi tiếp từ tổ tiên chung thay vì từ gốc. Trước đó mỗi kết quả
+    phải đi qua chuỗi 100 MB đứng trước ở cấp gốc, nên `Việt` trên file `mixed` 1 GiB không xong
+    sau 100 s; sau khi sửa còn 1,2 s. Giới hạn 10.000 kết quả giữ RAM và bảng nhỏ; người dùng thu hẹp
+    câu tìm thay vì cuộn danh sách triệu dòng (YAGNI). Kết quả không cập nhật theo bản sửa (offset
+    đổi) mà bị xoá khi sửa hoặc mở file khác. Đường dẫn dài (cây lồng 100.000 cấp) chỉ hiện phần đuôi
+    trong bảng; Copy danh sách vẫn ghi đủ.

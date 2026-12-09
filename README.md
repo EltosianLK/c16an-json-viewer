@@ -9,7 +9,7 @@
 - **Cây lười**: chỉ duyệt con khi người dùng bung nút. Mảng/object lớn được chia thành **nhóm dải**
   `[0 … 999]` lồng nhiều cấp, nên bung mảng hàng chục triệu phần tử vẫn tức thì.
 - **Cuộn ảo hoá**: chỉ vẽ các dòng đang thấy.
-- **Tìm kiếm ở luồng nền**, tự bung tới đúng nút; copy đường dẫn JSONPath dùng được ngay với lệnh `get`.
+- **Tìm kiếm ở luồng nền**, tự bung tới đúng nút; **Tìm tất cả** liệt kê mọi kết quả (đường dẫn, dòng) vào bảng; copy đường dẫn JSONPath dùng được ngay với lệnh `get`.
 - **Một file chạy duy nhất `c16an-json-viewer`** cho cả giao diện và dòng lệnh.
 
 ![Màn hình chào](docs/gui-man-hinh-chao.png)
@@ -91,6 +91,8 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 | `Ctrl+O` | Mở file |
 | `Ctrl+F` | Đưa con trỏ vào ô tìm kiếm (`Enter` để tìm) |
 | `F3` | Tìm tiếp; hết file thì quay vòng về đầu |
+| `Ctrl+Shift+F` | Tìm tất cả: liệt kê mọi kết quả vào bảng dưới cây |
+| `F3` / `Shift+F3` (bảng Tìm tất cả đang mở) | Kết quả kế tiếp / trước đó trong bảng |
 | `Ctrl+C` | Copy JSONPath của nút đang chọn |
 | `F7` | Kiểm tra cấu trúc JSON (báo dòng, cột lỗi) |
 | `F2` | Sửa giá trị nút đang chọn |
@@ -103,7 +105,7 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 Thanh menu:
 - **Tệp**: Mở file…, Lưu, Lưu thành…, Thoát.
 - **Sửa**: Hoàn tác, Làm lại, Sửa giá trị…, Đổi tên khoá…, Thêm phần tử phía sau…, Thêm phần tử
-  vào cuối…, Xoá, Tìm…, Tìm tiếp, Copy đường dẫn, Copy giá trị.
+  vào cuối…, Xoá, Tìm…, Tìm tiếp, Tìm tất cả, Copy đường dẫn, Copy giá trị.
 - **Xem**: Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
 - **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
   (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Nén thành file .zip.
@@ -122,6 +124,13 @@ Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm x�
 
 `F3` tìm kết quả kế tiếp, hết file thì quay về đầu; dòng trạng thái ghi "(khớp chính xác)" khi tìm trong
 ngoặc kép.
+
+**Tìm tất cả** (nút cạnh ô tìm kiếm hoặc `Ctrl+Shift+F`) mở bảng kết quả dưới cây: mỗi dòng ghi số dòng
+trong file, đường dẫn JSONPath và giá trị xem trước; kết quả hiện dần trong khi đang tìm, bấm **Huỷ** để
+dừng mà vẫn giữ kết quả đã có. Nhấp một dòng (hoặc `F3` / `Shift+F3`) để nhảy tới nút đó. Nhiều chỗ khớp
+trong cùng một giá trị chỉ tính một lần. Tối đa 10.000 kết quả; nhiều hơn thì bảng báo "còn nữa, hãy thu
+hẹp câu tìm" (ví dụ dùng ngoặc kép). **Copy danh sách** copy dạng TSV, dán thẳng vào Excel. Bảng tự đóng
+khi sửa dữ liệu hoặc mở file khác.
 
 Giao diện dùng phông **Roboto**, dữ liệu JSON dùng **Roboto Mono**. Cả hai được nhúng sẵn trong
 chương trình (không phụ thuộc phông cài trên máy) và hiển thị đủ dấu tiếng Việt.
@@ -207,6 +216,10 @@ c16an-json-viewer pretty data.json --tab -o data.pretty.json
 # Nén thành .zip cạnh file gốc (data.json → data.zip), giữ tên file; -o để chọn nơi lưu khác
 c16an-json-viewer zip data.json
 c16an-json-viewer zip data.json -o D:\gui-di\data.zip
+
+# Tìm tất cả: mỗi kết quả một dòng TSV "dòng<TAB>đường dẫn<TAB>xem trước"; tổng kết in ra stderr
+c16an-json-viewer find data.json KH0001                  # chứa chuỗi
+c16an-json-viewer find data.json '"KH0001"' --limit 100  # khớp chính xác, tối đa 100 kết quả
 
 # In giá trị raw theo JSONPath (dán được đường dẫn copy từ GUI)
 c16an-json-viewer get data.json '$.data[60000006].k'

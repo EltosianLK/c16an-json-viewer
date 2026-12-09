@@ -26,8 +26,12 @@ pub enum Command {
     Delete,
     /// Đưa con trỏ vào ô tìm kiếm.
     Find,
-    /// Tìm tiếp chuỗi trong ô tìm kiếm.
+    /// Tìm tiếp chuỗi trong ô tìm kiếm (bảng "Tìm tất cả" đang mở → kết quả kế tiếp).
     FindNext,
+    /// Kết quả trước đó trong bảng "Tìm tất cả".
+    FindPrev,
+    /// Liệt kê mọi kết quả vào bảng dưới cây.
+    FindAll,
     /// Copy JSONPath của nút đang chọn.
     CopyPath,
     /// Copy giá trị raw của nút đang chọn.
@@ -60,7 +64,10 @@ impl Command {
     /// Lệnh có dùng được ở trạng thái hiện tại không (menu xám đi khi không).
     pub fn enabled(self, app: &JvApp) -> bool {
         match self {
-            Command::FindNext => app.doc.is_some() && !app.search.query.is_empty(),
+            Command::FindNext | Command::FindAll => {
+                app.doc.is_some() && !app.search.query.is_empty()
+            }
+            Command::FindPrev => app.results_active(),
             Command::Find | Command::CopyPath | Command::CopyValue | Command::CollapseAll => {
                 app.doc.is_some()
             }
@@ -104,9 +111,15 @@ impl JvApp {
                 self.delete_selected(move || repaint.request_repaint());
             }
             Command::Find => self.focus_search = true,
+            Command::FindNext if self.results_active() => self.step_result(true),
             Command::FindNext => {
                 let repaint = ctx.clone();
                 self.start_search(move || repaint.request_repaint());
+            }
+            Command::FindPrev => self.step_result(false),
+            Command::FindAll => {
+                let repaint = ctx.clone();
+                self.start_find_all(move || repaint.request_repaint());
             }
             Command::CopyPath => self.copy_path(ctx),
             Command::CopyValue => self.copy_value(ctx),
@@ -149,6 +162,8 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Ctrl+Enter", "Áp dụng trong hộp thoại sửa"),
     ("Ctrl+F", "Tìm trong file"),
     ("F3", "Tìm tiếp (quay vòng về đầu)"),
+    ("Ctrl+Shift+F", "Tìm tất cả — liệt kê mọi kết quả"),
+    ("F3 / Shift+F3", "Kết quả kế / trước trong bảng Tìm tất cả"),
     ("Ctrl+C", "Copy đường dẫn JSONPath"),
     ("F7", "Kiểm tra cấu trúc JSON (báo dòng, cột lỗi)"),
     ("↑ / ↓", "Chọn dòng trên / dưới"),

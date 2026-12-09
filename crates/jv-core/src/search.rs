@@ -6,6 +6,7 @@
 //! Tìm theo khối để báo tiến độ và huỷ được; các khối gối nhau `needle.len() - 1`
 //! byte nên không bỏ sót kết quả nằm vắt qua ranh giới khối.
 
+use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use memchr::memmem::Finder;
@@ -13,7 +14,9 @@ use memchr::memmem::Finder;
 use crate::edit::quote;
 use crate::error::{JvError, Result};
 use crate::index::Span;
-use crate::navigator::Navigator;
+use crate::navigator::{ChildEntry, Locator, Navigator};
+use crate::path::format_path;
+use crate::preview::preview;
 use crate::scan::{is_ws, ValueKind};
 
 /// Kích thước khối mặc định khi tìm có tiến độ.
@@ -65,18 +68,129 @@ impl Query {
         match self {
             Self::Contains(n) => find_wrapping(bytes, n, from, chunk, progress, cancel),
             Self::Exact(n) => {
-                let accept = |i: usize| is_exact(nav, i, n.len());
-                find_matching_wrapping(bytes, n, from, chunk, progress, cancel, &accept)
+                let mut loc = nav.locator();
+                let mut accept = |i: usize| is_exact(&mut loc, bytes, i, n.len());
+                find_matching_wrapping(bytes, n, from, chunk, progress, cancel, &mut accept)
             }
         }
     }
 }
 
+/// Số kết quả tối đa của "Tìm tất cả" (tránh treo máy khi tìm từ quá phổ biến).
+pub const FIND_ALL_LIMIT: usize = 10_000;
+/// Số ký tự xem trước giá trị của mỗi kết quả.
+const HIT_PREVIEW_CHARS: usize = 120;
+
+/// Một kết quả "Tìm tất cả".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    /// Offset chỗ khớp.
+    pub offset: u64,
+    /// Dòng (đếm từ 1) chứa chỗ khớp.
+    pub line: u64,
+    /// JSONPath của nút chứa chỗ khớp.
+    pub path: String,
+    /// Xem trước giá trị của nút đó.
+    pub preview: String,
+}
+
+/// Tổng kết "Tìm tất cả".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FindAll {
+    /// Số kết quả đã gửi.
+    pub hits: usize,
+    /// Dừng vì đạt giới hạn (còn kết quả chưa liệt kê).
+    pub truncated: bool,
+}
+
+impl Query {
+    /// Tìm mọi nút khớp từ đầu tới cuối file, gửi từng kết quả qua `on_hit` theo thứ tự.
+    /// Nhiều chỗ khớp trong cùng một nút chỉ tính một lần. Dừng sau `limit` kết quả.
+    pub fn find_all(
+        &self,
+        nav: &Navigator,
+        limit: usize,
+        progress: &dyn Fn(u64),
+        cancel: &AtomicBool,
+        on_hit: &mut dyn FnMut(Hit),
+    ) -> Result<FindAll> {
+        let bytes = nav.bytes();
+        let needle = self.needle();
+        // Một bộ định vị cho cả lần duyệt: offset tăng dần nên gần như không phải đi lại
+        // từ gốc (tránh quét lại chuỗi rất dài / container lớn đứng trước ở mỗi kết quả).
+        let loc = RefCell::new(nav.locator());
+        let mut accept = |i: usize| match self {
+            Self::Contains(_) => Ok(true),
+            Self::Exact(n) => is_exact(&mut loc.borrow_mut(), bytes, i, n.len()),
+        };
+        let (mut pos, mut line, mut counted) = (0usize, 1u64, 0usize);
+        let mut last_node = None;
+        let mut hits = 0;
+        loop {
+            let shifted = |p: u64| progress(pos as u64 + p);
+            let range = pos..bytes.len();
+            let found = find_matching_in_range(
+                bytes,
+                needle,
+                range,
+                DEFAULT_CHUNK,
+                &shifted,
+                cancel,
+                &mut accept,
+            )?;
+            let Some(i) = found.map(|i| i as usize) else {
+                return Ok(FindAll::done(hits, false));
+            };
+            let mut loc = loc.borrow_mut();
+            let (entry, path) = loc.locate(i as u64)?;
+            // Bỏ qua phần còn lại của khoá / giá trị vô hướng vừa khớp: một nút một kết quả,
+            // và chuỗi rất dài nhiều chỗ khớp không phải định vị lại từ gốc mỗi lần.
+            pos = resume_after(&entry, i as u64) as usize;
+            if last_node == Some(entry.start()) {
+                continue;
+            }
+            last_node = Some(entry.start());
+            if hits == limit {
+                return Ok(FindAll::done(hits, true));
+            }
+            line += count_lines(&bytes[counted..i]);
+            counted = i;
+            on_hit(Hit {
+                offset: i as u64,
+                line,
+                path: format_path(path),
+                preview: preview(nav, &entry, HIT_PREVIEW_CHARS),
+            });
+            hits += 1;
+        }
+    }
+}
+
+impl FindAll {
+    fn done(hits: usize, truncated: bool) -> Self {
+        Self { hits, truncated }
+    }
+}
+
+/// Chỗ tìm tiếp sau khi khớp tại `at` trong `entry`: khớp trong khoá hoặc giá trị vô hướng thì
+/// bỏ qua phần còn lại của nó (một nút một kết quả; chuỗi rất dài nhiều chỗ khớp chỉ định vị
+/// một lần), khớp ở container (dấu ngoặc / khoảng trắng) thì tìm tiếp ngay sau.
+fn resume_after(entry: &ChildEntry, at: u64) -> u64 {
+    match entry.key {
+        Some(k) if k.contains(at) => k.end,
+        _ if !entry.is_container() => entry.value.end,
+        _ => at + 1,
+    }
+}
+
+fn count_lines(b: &[u8]) -> u64 {
+    memchr::memchr_iter(b'\n', b).count() as u64
+}
+
 /// Ứng viên tại `i` (dài `len`) là cả một token: key / chuỗi (có `"` hai bên) hoặc
 /// số / literal (giữa các dấu phân cách). Lọc nhanh bằng byte lân cận rồi mới xác minh
 /// bằng cấu trúc (loại trường hợp như `","` nằm giữa hai chuỗi).
-fn is_exact(nav: &Navigator, i: usize, len: usize) -> Result<bool> {
-    let b = nav.bytes();
+fn is_exact(loc: &mut Locator, b: &[u8], i: usize, len: usize) -> Result<bool> {
     let before = i.checked_sub(1).map(|p| b[p]);
     let after = b.get(i + len).copied();
     let quoted = before == Some(b'"') && after == Some(b'"');
@@ -85,7 +199,7 @@ fn is_exact(nav: &Navigator, i: usize, len: usize) -> Result<bool> {
     if !quoted && !bare {
         return Ok(false);
     }
-    let e = nav.entry_at(i as u64)?;
+    let e = loc.entry_at(i as u64)?;
     let (start, end) = (i as u64, (i + len) as u64);
     Ok(if quoted {
         let token = Span {
@@ -118,7 +232,9 @@ pub fn find_in_range(
     cancel: &AtomicBool,
 ) -> Result<Option<u64>> {
     let range = start..end;
-    find_matching_in_range(bytes, needle, range, chunk, progress, cancel, &|_| Ok(true))
+    find_matching_in_range(bytes, needle, range, chunk, progress, cancel, &mut |_| {
+        Ok(true)
+    })
 }
 
 /// Như [`find_in_range`] nhưng chỉ nhận vị trí `i` khi `accept(i)` đúng; bỏ qua thì tìm
@@ -130,7 +246,7 @@ fn find_matching_in_range(
     chunk: usize,
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
-    accept: &dyn Fn(usize) -> Result<bool>,
+    accept: &mut dyn FnMut(usize) -> Result<bool>,
 ) -> Result<Option<u64>> {
     let (start, end) = (range.start, range.end);
     if needle.is_empty() {
@@ -173,7 +289,9 @@ pub fn find_wrapping(
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
 ) -> Result<Option<u64>> {
-    find_matching_wrapping(bytes, needle, from, chunk, progress, cancel, &|_| Ok(true))
+    find_matching_wrapping(bytes, needle, from, chunk, progress, cancel, &mut |_| {
+        Ok(true)
+    })
 }
 
 fn find_matching_wrapping(
@@ -183,7 +301,7 @@ fn find_matching_wrapping(
     chunk: usize,
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
-    accept: &dyn Fn(usize) -> Result<bool>,
+    accept: &mut dyn FnMut(usize) -> Result<bool>,
 ) -> Result<Option<u64>> {
     let from = usize::try_from(from).unwrap_or(usize::MAX).min(bytes.len());
     let tail = from..bytes.len();
@@ -319,6 +437,61 @@ mod tests {
         // `","` nằm giữa hai chuỗi trông như chuỗi "," nhưng không phải.
         assert_eq!(exact(r#"["a","b"]"#, "\",\"", 0), None);
         assert_eq!(exact(r#"["a",","]"#, "\",\"", 0), Some(6));
+    }
+
+    fn all(json: &str, query: &str, limit: usize) -> (Vec<(u64, String, String)>, FindAll) {
+        use crate::index::StructuralIndex;
+        use std::sync::Arc;
+        let bytes = json.as_bytes().to_vec();
+        let index = StructuralIndex::build(&bytes, &|_| {}, &no_cancel()).unwrap();
+        let nav = Navigator::new(Arc::new(bytes), Arc::new(index), 2);
+        let mut hits = Vec::new();
+        let summary = Query::parse(query)
+            .find_all(&nav, limit, &|_| {}, &no_cancel(), &mut |h| {
+                hits.push((h.line, h.path, h.preview))
+            })
+            .unwrap();
+        (hits, summary)
+    }
+
+    #[test]
+    fn find_all_lists_paths_lines_previews() {
+        let j = "{\"a\": \"KH01 KH01\",\n \"b\": [\"x\", \"KH012\"],\n \"KH01\": 1}";
+        let (hits, s) = all(j, "KH01", 100);
+        let expected = [
+            (1, "$.a".to_string(), "\"KH01 KH01\"".to_string()),
+            (2, "$.b[1]".to_string(), "\"KH012\"".to_string()),
+            (3, "$.KH01".to_string(), "1".to_string()),
+        ];
+        assert_eq!(hits, expected, "hai chỗ khớp trong $.a chỉ tính một");
+        assert_eq!(
+            s,
+            FindAll {
+                hits: 3,
+                truncated: false
+            }
+        );
+        let (exact, _) = all(j, "\"KH01\"", 100);
+        assert_eq!(exact.len(), 1);
+        assert_eq!(exact[0].1, "$.KH01");
+    }
+
+    #[test]
+    fn find_all_stops_at_limit() {
+        let (hits, s) = all("[1, 1, 1, 1]", "\"1\"", 2);
+        assert_eq!(hits.len(), 2);
+        assert_eq!(
+            s,
+            FindAll {
+                hits: 2,
+                truncated: true
+            }
+        );
+        let (_, exact_limit) = all("[1, 1]", "\"1\"", 2);
+        assert!(
+            !exact_limit.truncated,
+            "vừa đủ giới hạn thì không báo còn nữa"
+        );
     }
 
     #[test]

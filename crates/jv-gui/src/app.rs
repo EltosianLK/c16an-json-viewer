@@ -14,6 +14,7 @@ use crate::command::Command;
 use crate::document::Document;
 use crate::edit::{EditJob, Editor};
 use crate::job::Job;
+use crate::results::Results;
 use crate::tools::{ErrorReport, ToolJob};
 
 /// Tên ứng dụng (tiêu đề cửa sổ).
@@ -79,6 +80,8 @@ pub struct JvApp {
     /// Tên file mở gần nhất (để ghi trên cửa sổ lỗi khi mở thất bại).
     pub last_opened: String,
     pub search: Search,
+    /// Bảng kết quả "Tìm tất cả" (Ctrl+Shift+F).
+    pub results: Option<Results>,
     pub status: Status,
     /// Yêu cầu focus ô tìm kiếm ở frame kế tiếp (Ctrl+F).
     pub focus_search: bool,
@@ -106,6 +109,7 @@ impl JvApp {
             report: None,
             last_opened: String::new(),
             search: Search::default(),
+            results: None,
             status: Status {
                 text: "Mở file JSON (Ctrl+O) hoặc kéo-thả vào cửa sổ.".into(),
                 error: false,
@@ -175,6 +179,7 @@ impl JvApp {
                 self.on_search_done(result, query);
             }
         }
+        self.poll_find_all();
         self.poll_edit_job();
         if let Some(result) = self.tool.as_mut().and_then(|t| t.job.poll()) {
             if let Some(t) = self.tool.take() {
@@ -188,7 +193,8 @@ impl JvApp {
         let loading = self.loading.take().is_some();
         let search = self.search.job.take().is_some();
         let edit = self.edit_job.take().is_some();
-        if loading | search | edit | self.tool.take().is_some() {
+        let all = self.results.as_mut().is_some_and(Results::stop);
+        if loading | search | edit | all | self.tool.take().is_some() {
             self.set_status("Đã huỷ.", false);
         }
     }
@@ -233,6 +239,7 @@ impl JvApp {
         self.report = None;
         self.editor = None;
         self.edit_job = None;
+        self.results = None;
         self.search = Search {
             query: std::mem::take(&mut self.search.query),
             ..Search::default()
@@ -315,7 +322,9 @@ impl JvApp {
         let keys = ctx.input_mut(|i| Keys::read(i, typing));
         let commands = [
             (keys.open, Command::Open),
+            (keys.find_all, Command::FindAll),
             (keys.find, Command::Find),
+            (keys.find_prev, Command::FindPrev),
             (keys.find_next, Command::FindNext),
             (keys.copy, Command::CopyPath),
             (keys.check, Command::Check),
@@ -386,7 +395,9 @@ const PAGE_ROWS: isize = 20;
 struct Keys {
     open: bool,
     find: bool,
+    find_all: bool,
     find_next: bool,
+    find_prev: bool,
     copy: bool,
     check: bool,
     save: bool,
@@ -408,15 +419,17 @@ struct Keys {
 
 impl Keys {
     fn read(i: &mut egui::InputState, typing: bool) -> Self {
+        // Tổ hợp có Shift đọc trước: `consume_key` không có Shift cũng khớp khi giữ Shift.
         let mut k = Keys {
             open: i.consume_key(Modifiers::COMMAND, Key::O),
-            find: i.consume_key(Modifiers::COMMAND, Key::F),
-            find_next: i.consume_key(Modifiers::NONE, Key::F3),
+            find_all: i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::F),
+            find_prev: i.consume_key(Modifiers::SHIFT, Key::F3),
             check: i.consume_key(Modifiers::NONE, Key::F7),
-            // Ctrl+Shift+S trước: `consume_key(Ctrl, S)` cũng khớp khi giữ thêm Shift.
             save_as: i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::S),
             ..Keys::default()
         };
+        k.find = i.consume_key(Modifiers::COMMAND, Key::F);
+        k.find_next = i.consume_key(Modifiers::NONE, Key::F3);
         k.save = i.consume_key(Modifiers::COMMAND, Key::S);
         if typing {
             return k;

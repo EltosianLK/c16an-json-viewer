@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::error::{JvError, Result};
 use crate::index::{Container, ContainerKind, Span, StructuralIndex};
+use crate::path::{decode_string, Segment};
 use crate::scan::{scalar_end, skip_ws, string_end, value_kind, ValueKind};
 use crate::source::ByteSource;
 
@@ -154,7 +155,46 @@ impl Navigator {
     /// Nút sâu nhất chứa `offset`: offset trong key → nút của cặp key-value đó; ngoài giá trị
     /// gốc → gốc. Lập (và cache) checkpoint trên đường đi như [`Navigator::warm_path`].
     pub fn entry_at(&self, offset: u64) -> Result<ChildEntry> {
-        let mut entry = self.root_entry();
+        self.walk_to(offset, &mut |_| {})
+    }
+
+    /// Như [`Navigator::entry_at`], kèm đường dẫn từ gốc tới nút đó.
+    pub fn locate(&self, offset: u64) -> Result<(ChildEntry, Vec<Segment>)> {
+        let mut path = Vec::new();
+        let entry = self.walk_to(offset, &mut |e| path.push(self.segment(e)))?;
+        Ok((entry, path))
+    }
+
+    /// Bộ định vị dùng lại đường đi lần trước: các offset gần nhau (như khi liệt kê mọi
+    /// kết quả tìm kiếm theo thứ tự) không phải đi lại từ gốc, nên không phải quét lại
+    /// anh em đứng trước (chuỗi rất dài, container lớn) ở mỗi lần.
+    pub fn locator(&self) -> Locator<'_> {
+        Locator {
+            nav: self,
+            stack: Vec::new(),
+            path: Vec::new(),
+        }
+    }
+
+    fn segment(&self, e: &ChildEntry) -> Segment {
+        match e.key {
+            Some(k) => Segment::Key(decode_string(self.bytes(), k)),
+            None => Segment::Index(e.index),
+        }
+    }
+
+    /// Đi từ gốc xuống nút sâu nhất chứa `offset`, gọi `step` với mỗi nút con đi qua.
+    fn walk_to(&self, offset: u64, step: &mut dyn FnMut(&ChildEntry)) -> Result<ChildEntry> {
+        self.walk_from(self.root_entry(), offset, step)
+    }
+
+    /// Như `walk_to` nhưng bắt đầu từ `entry` (phải chứa `offset`).
+    fn walk_from(
+        &self,
+        mut entry: ChildEntry,
+        offset: u64,
+        step: &mut dyn FnMut(&ChildEntry),
+    ) -> Result<ChildEntry> {
         while let Some(c) = self.container_of(&entry).copied() {
             if offset <= c.start || offset >= c.end {
                 break;
@@ -168,7 +208,10 @@ impl Navigator {
                 .find(|e| e.as_ref().map_or(true, |e| offset < e.value.end))
                 .transpose()?;
             match hit {
-                Some(e) if e.start() <= offset => entry = e,
+                Some(e) if e.start() <= offset => {
+                    step(&e);
+                    entry = e;
+                }
                 _ => break,
             }
         }
@@ -195,6 +238,44 @@ impl Navigator {
         self.checkpoints
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+/// Định vị nhiều offset liên tiếp (xem [`Navigator::locator`]).
+pub struct Locator<'a> {
+    nav: &'a Navigator,
+    /// Các nút đã đi qua lần trước, từ con của gốc xuống nút sâu nhất.
+    stack: Vec<ChildEntry>,
+    /// Đường dẫn tương ứng `stack`.
+    path: Vec<Segment>,
+}
+
+impl Locator<'_> {
+    /// Như [`Navigator::locate`]: nút sâu nhất chứa `offset` và đường dẫn tới nó.
+    pub fn locate(&mut self, offset: u64) -> Result<(ChildEntry, &[Segment])> {
+        while let Some(top) = self.stack.last() {
+            if top.start() <= offset && offset < top.value.end {
+                break;
+            }
+            self.stack.pop();
+            self.path.pop();
+        }
+        let from = self
+            .stack
+            .last()
+            .copied()
+            .unwrap_or_else(|| self.nav.root_entry());
+        let (nav, stack, path) = (self.nav, &mut self.stack, &mut self.path);
+        let entry = nav.walk_from(from, offset, &mut |e| {
+            stack.push(*e);
+            path.push(nav.segment(e));
+        })?;
+        Ok((entry, &self.path))
+    }
+
+    /// Như [`Navigator::entry_at`].
+    pub fn entry_at(&mut self, offset: u64) -> Result<ChildEntry> {
+        self.locate(offset).map(|(e, _)| e)
     }
 }
 
@@ -362,6 +443,20 @@ mod tests {
         let outer = n.index().containers()[1]; // mảng "a" (50 con > page)
         assert_eq!(cached, vec![outer.start], "chỉ container lớn được cache");
         n.warm_path(u64::MAX).unwrap(); // ngoài file: không lỗi
+    }
+
+    #[test]
+    fn locator_matches_locate_in_any_order() {
+        let s = r#"{"big":"xxxxxxxxxx","a":[1,{"k":[true,"v"]},[[]]],"b":{"c":null}} "#;
+        let n = nav_with_page(s, 2);
+        let mut loc = n.locator();
+        let forward = 0..s.len() as u64;
+        let backward = (0..s.len() as u64).rev();
+        for off in forward.chain(backward).chain([30, 5, 44, 12]) {
+            let (e, p) = n.locate(off).unwrap();
+            let (le, lp) = loc.locate(off).unwrap();
+            assert_eq!((e, p.as_slice()), (le, lp), "offset {off}");
+        }
     }
 
     fn root_container(n: &Navigator) -> Container {

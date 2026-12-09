@@ -30,6 +30,13 @@ impl JvApp {
                 ui.separator();
                 self.item(ui, Command::Find, "Tìm…", "Ctrl+F", &mut picked);
                 self.item(ui, Command::FindNext, "Tìm tiếp", "F3", &mut picked);
+                self.item(
+                    ui,
+                    Command::FindAll,
+                    "Tìm tất cả",
+                    "Ctrl+Shift+F",
+                    &mut picked,
+                );
                 ui.separator();
                 self.item(
                     ui,

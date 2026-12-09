@@ -133,3 +133,19 @@ Xoá một phần tử giữa mảng gốc: áp bản vá (chép dữ liệu) + 
 |---|---:|---:|---:|
 | `mixed` 1,00 GiB | 0,84 s | 2,57 s | 0,52 s |
 | `wide` 256 MiB | 0,18 s | 0,70 s | 0,27 s |
+
+## Tìm tất cả (release, page cache nóng, giới hạn 10.000 kết quả)
+
+| File | Câu tìm | Kết quả | Thời gian |
+|---|---|---|---:|
+| `mixed` 1,00 GiB | `zzz` (không có) | 0 | 0,12 s |
+| `mixed` 1,00 GiB | `Việt` (chuỗi 100 MB + mảng `data`) | 10.000, còn nữa | 1,19 s |
+| `mixed` 1,00 GiB | `"Việt Nam"` (chính xác) | 10.000, còn nữa | 0,17 s |
+| `mixed` 1,00 GiB | `đáy` (đáy chuỗi lồng 100.000 cấp) | 1 | 0,30 s |
+| `wide` 256 MiB | `Hà Nội` | 10.000, còn nữa | 0,41 s |
+| `wide` 256 MiB | `"Hà Nội"` | 10.000, còn nữa | 0,08 s |
+
+- Trước khi có `Navigator::locator()` (mỗi kết quả định vị lại từ gốc): `Việt` trên `mixed` 1 GiB
+  **> 100 s** (bị ngắt), vì mỗi lần đều quét lại chuỗi 100 MB đứng trước ở cấp gốc.
+- Lần tìm đầu trong mảng lớn tốn thêm thời gian lập checkpoint (lệnh `find` trên `mixed`: 1,17 s,
+  gồm ~1 s lập checkpoint cho mảng `data`); checkpoint được cache cho các lần tìm và reveal sau.

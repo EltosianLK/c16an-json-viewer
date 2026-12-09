@@ -46,11 +46,19 @@ impl JvApp {
         self.update_title(&ctx);
         Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         Panel::top("toolbar").show(ui, |ui| self.toolbar(ui, &pal));
+        let finding = self.results.as_ref().is_some_and(|r| r.job.is_some());
         let busy = self.loading.is_some() || self.search.job.is_some() || self.tool.is_some();
-        if busy || self.edit_job.is_some() {
+        if busy || finding || self.edit_job.is_some() {
             Panel::top("progress").show(ui, |ui| self.progress(ui));
         }
         Panel::bottom("status").show(ui, |ui| self.status_bar(ui, &pal));
+        if self.results.is_some() {
+            Panel::bottom("results")
+                .resizable(true)
+                .default_size(220.0)
+                .min_size(80.0)
+                .show(ui, |ui| self.results_panel(ui, &pal));
+        }
         if self.doc.is_some() {
             Panel::right("detail")
                 .resizable(true)
@@ -109,6 +117,10 @@ impl JvApp {
     fn search_box(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         let can_search = Command::FindNext.enabled(self);
+        let all = ui
+            .add_enabled(can_search, Button::new("Tìm tất cả"))
+            .on_hover_text("Ctrl+Shift+F — liệt kê mọi kết quả (đường dẫn, dòng) vào bảng dưới cây")
+            .clicked();
         let next = ui
             .add_enabled(can_search, Button::new("Tìm tiếp"))
             .on_hover_text(
@@ -130,6 +142,9 @@ impl JvApp {
         if next || entered {
             self.run(Command::FindNext, &ctx);
         }
+        if all {
+            self.run(Command::FindAll, &ctx);
+        }
     }
 
     fn progress(&mut self, ui: &mut Ui) {
@@ -138,6 +153,9 @@ impl JvApp {
             cancel |= progress_row(ui, job);
         }
         if let Some((job, _)) = &self.search.job {
+            cancel |= progress_row(ui, job);
+        }
+        if let Some(job) = self.results.as_ref().and_then(|r| r.job.as_ref()) {
             cancel |= progress_row(ui, job);
         }
         if let Some(tool) = &self.tool {

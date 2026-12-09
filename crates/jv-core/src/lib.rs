@@ -23,7 +23,7 @@ pub mod tree;
 
 pub use error::{JvError, Result};
 pub use index::{Container, ContainerKind, RootValue, Span, StructuralIndex};
-pub use navigator::{ChildEntry, ChildIter, Navigator};
+pub use navigator::{ChildEntry, ChildIter, Locator, Navigator};
 pub use path::Segment;
 pub use scan::ValueKind;
 pub use source::{ByteSource, FileSource};

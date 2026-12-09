@@ -1,5 +1,5 @@
 //! Lệnh dòng lệnh: lập chỉ mục, lấy giá trị theo đường dẫn, kiểm tra cấu trúc,
-//! thu gọn / định dạng đẹp, nén zip, sinh dữ liệu test.
+//! thu gọn / định dạng đẹp, tìm tất cả, nén zip, sinh dữ liệu test.
 //!
 //! Dùng chung cho binary `jv-cli` và chế độ dòng lệnh của `c16an-json-viewer`.
 
@@ -19,6 +19,7 @@ use anyhow::Context;
 use clap::{Parser, Subcommand};
 use jv_core::format::Style;
 use jv_core::preview::{group_digits as group, human_size as human};
+use jv_core::search::{Hit, Query, FIND_ALL_LIMIT};
 use jv_core::{path, Config, FileSource, Navigator, StructuralIndex};
 
 use gen::{GenOptions, Shape};
@@ -78,6 +79,17 @@ enum Cmd {
         #[arg(long)]
         tab: bool,
     },
+    /// Liệt kê mọi nút khớp (dòng, đường dẫn, xem trước), mỗi kết quả một dòng TSV.
+    /// Gõ `'"abc"'` (có ngoặc kép) để chỉ khớp khoá / giá trị đúng bằng `abc`.
+    Find {
+        /// File JSON.
+        file: PathBuf,
+        /// Chuỗi cần tìm (phân biệt hoa thường).
+        query: String,
+        /// Số kết quả tối đa.
+        #[arg(long, default_value_t = FIND_ALL_LIMIT)]
+        limit: usize,
+    },
     /// Nén file thành .zip (Deflate mức 9, giữ tên file): `a.json` → `a.zip`.
     Zip {
         /// File cần nén.
@@ -105,13 +117,14 @@ enum Cmd {
 /// Tham số đầu tiên là lệnh CLI (hoặc cờ trợ giúp/phiên bản) chứ không phải đường dẫn file.
 /// Dùng để `c16an-json-viewer` chọn chế độ: có lệnh → CLI, còn lại → giao diện.
 pub fn is_cli_invocation(first_arg: &OsStr) -> bool {
-    const ARGS: [&str; 12] = [
+    const ARGS: [&str; 13] = [
         "index",
         "get",
         "check",
         "compact",
         "pretty",
         "zip",
+        "find",
         "gen",
         "help",
         "-h",
@@ -144,6 +157,7 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
             tools::cmd_format(&file, out.as_deref(), style)
         }
         Cmd::Zip { file, out } => tools::cmd_zip(&file, out.as_deref()),
+        Cmd::Find { file, query, limit } => cmd_find(&file, &query, limit),
         Cmd::Gen {
             out,
             size_mb,
@@ -237,6 +251,32 @@ fn cmd_get(file: &Path, path: &str, verbose: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn cmd_find(file: &Path, query: &str, limit: usize) -> anyhow::Result<()> {
+    let (src, idx, _) = open_and_index(file)?;
+    let len = src.len();
+    let nav = Navigator::new(Arc::new(src), Arc::new(idx), Config::default().page);
+    let mut out = BufWriter::new(std::io::stdout().lock());
+    let mut written = Ok(());
+    let mut on_hit = |h: Hit| {
+        if written.is_ok() {
+            written = writeln!(out, "{}\t{}\t{}", h.line, h.path, h.preview);
+        }
+    };
+    let (found, secs) = with_progress("Đang tìm", len, |p| {
+        Query::parse(query).find_all(&nav, limit, p, &AtomicBool::new(false), &mut on_hit)
+    });
+    written?;
+    out.flush()?;
+    let found = found?;
+    let more = if found.truncated {
+        format!(" (dừng ở giới hạn {}, còn nữa)", group(limit as u64))
+    } else {
+        String::new()
+    };
+    eprintln!("{} kết quả{more} · {secs:.2} s", group(found.hits as u64));
+    Ok(())
+}
+
 fn cmd_gen(out: &Path, size_mb: u64, shape: Shape, depth: usize) -> anyhow::Result<()> {
     let size_bytes = size_mb * MIB;
     let opts = GenOptions {
@@ -267,7 +307,7 @@ mod tests {
     #[test]
     fn cli_invocation_is_detected_only_for_commands() {
         for a in [
-            "index", "get", "check", "compact", "pretty", "gen", "--help", "-V",
+            "index", "get", "check", "compact", "pretty", "find", "gen", "--help", "-V",
         ] {
             assert!(is_cli_invocation(OsStr::new(a)), "{a}");
         }

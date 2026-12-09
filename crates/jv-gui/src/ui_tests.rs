@@ -177,6 +177,52 @@ fn quoted_search_matches_whole_value_only() {
     );
 }
 
+#[test]
+fn find_all_lists_hits_and_f3_walks_the_list() {
+    let s = "{\"a\":{\"ma\":\"KH01\"},\n\"b\":[\"KH01x\",1,\"KH01\"]}";
+    let mut h = Harness::with_json(s);
+    h.app.search.query = "KH01".into();
+    h.press(Key::F, Modifiers::COMMAND | Modifiers::SHIFT);
+    h.run_until(|a| a.results.as_ref().is_some_and(|r| r.job.is_none()));
+    let r = h.app.results.as_ref().unwrap();
+    let got: Vec<(u64, &str)> = r.hits.iter().map(|x| (x.line, x.path.as_str())).collect();
+    assert_eq!(got, [(1, "$.a.ma"), (2, "$.b[0]"), (2, "$.b[2]")]);
+    assert_eq!(r.header(), "3 kết quả cho “KH01”");
+    assert!(r.to_tsv().contains("2\t"), "{}", r.to_tsv());
+    h.press(Key::F3, Modifiers::NONE);
+    assert_eq!(h.selected_path(), "$.a.ma");
+    h.press(Key::F3, Modifiers::SHIFT);
+    assert_eq!(h.selected_path(), "$.b[2]", "Shift+F3 quay vòng về cuối");
+    h.app.goto_result(1);
+    assert_eq!(h.selected_path(), "$.b[0]");
+    assert!(
+        h.app.status.text.starts_with("Kết quả 2/3"),
+        "{}",
+        h.app.status.text
+    );
+    // Đổi câu tìm: F3 lại là tìm tiếp bình thường, không đi theo bảng cũ.
+    h.app.search.query = "\"KH01\"".into();
+    assert!(!crate::command::Command::FindPrev.enabled(&h.app));
+    h.press(Key::F3, Modifiers::NONE);
+    h.run_until(|a| a.search.job.is_none());
+    assert_eq!(h.selected_path(), "$.b[2]");
+}
+
+#[test]
+fn find_all_is_cleared_by_edit() {
+    let (mut h, _dir, _path) = open_temp(b"[\"x\",\"x\"]");
+    h.app.search.query = "x".into();
+    h.command(crate::command::Command::FindAll);
+    h.run_until(|a| a.results.as_ref().is_some_and(|r| r.job.is_none()));
+    assert_eq!(h.app.results.as_ref().unwrap().hits.len(), 2);
+    h.select("$[0]");
+    h.command(crate::command::Command::Delete);
+    assert!(
+        h.app.results.is_none(),
+        "offset cũ không còn đúng sau khi sửa"
+    );
+}
+
 fn temp_json(content: &[u8]) -> tempfile::NamedTempFile {
     let mut f = tempfile::Builder::new().suffix(".json").tempfile().unwrap();
     f.write_all(content).unwrap();

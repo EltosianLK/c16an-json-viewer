@@ -341,6 +341,7 @@ impl JvApp {
         // Kết quả tìm kiếm cũ trỏ vào dữ liệu cũ.
         self.search.job = None;
         self.search.forget_last();
+        self.results = None;
         let view = doc.view_state();
         let nav = doc.tree().shared_navigator();
         let cfg = self.cfg.clone();
