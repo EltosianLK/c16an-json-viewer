@@ -2,3 +2,6 @@ target/
 *.big.json
 dist/
 JSON_Viewer_Rust_Spec.md
+
+# Tài liệu nội bộ, không đưa lên repo công khai
+*.private.md
