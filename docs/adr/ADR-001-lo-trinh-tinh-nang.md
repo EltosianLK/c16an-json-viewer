@@ -1,6 +1,6 @@
 # ADR-001: Lộ trình tính năng sau v0.3.0
 
-**Trạng thái:** Đề xuất
+**Trạng thái:** Chấp nhận (09/12/2026)
 **Ngày:** 09/12/2026
 
 ## Bối cảnh
@@ -33,8 +33,10 @@ Làm theo **ba đợt**; đợt sau chỉ bắt đầu khi đợt trước đã 
 | Đợt | Tính năng |
 |---|---|
 | **v0.4** | 1. Tìm không dấu · 2. Xem dạng bảng + xuất CSV |
-| **v0.5** | 3. Lọc theo điều kiện · 4. Thống kê trường · 5. Che trường nhạy cảm khi copy/xuất |
-| **Khi có nhu cầu đo được** | NDJSON, cache chỉ mục, lập chỉ mục song song/SIMD, so sánh 2 file, regex, LRU |
+| **v0.5** | 3. Lọc theo điều kiện · 4. Thống kê trường |
+| **v0.6** | 5. So sánh hai file theo khoá |
+| **Khi có nhu cầu đo được** | Cache chỉ mục, lập chỉ mục song song/SIMD, regex, LRU |
+| **Không làm** | NDJSON, che trường nhạy cảm (không có nhu cầu) |
 
 ## Các phương án đã xem xét
 
@@ -100,23 +102,36 @@ Với một mảng object, tính theo từng trường:
 
 Dùng chung lớp duyệt mảng với tính năng 2 và 3.
 
-### 5. Che trường nhạy cảm khi copy/xuất
+### 5. So sánh hai file theo khoá
 
-| GT | PT |
+| Tiêu chí | Đánh giá |
 |---|---|
-| 3–4 | 2 |
+| Giá trị | **4**: so dữ liệu giữa hai kỳ |
+| Phức tạp | **4** |
+| Công sức | 6–9 ngày |
+| Rủi ro | Trung bình: RAM khi số bản ghi rất lớn |
 
-- Danh sách tên trường cần che do người dùng cấu hình.
-- Khi copy hoặc xuất, chỉ giữ vài ký tự cuối, phần còn lại thay bằng `*`.
+- **Cách làm**:
+  - Người dùng chọn đường dẫn mảng và (các) trường khoá ở hai file.
+  - Lượt 1 quét file A, lưu bảng băm `khoá → (offset, độ dài, hash nội dung)`. Hash tính trên nội dung
+    đã chuẩn hoá: bỏ khoảng trắng; tuỳ chọn không phụ thuộc thứ tự khoá trong object (mặc định bật).
+  - Lượt 2 quét file B và phân loại từng bản ghi: **Thêm**, **Xoá**, **Thay đổi**, **Trùng khoá**.
+  - Bản ghi "Thay đổi" được so từng trường khi người dùng mở ra xem.
+  - Kết quả dùng lại bảng kết quả và xuất CSV (dựng trên lớp duyệt mảng của tính năng 2–4).
+  - CLI: `diff A B '$.items' --key id -o ket_qua.csv`.
+- **Ưu điểm**: so được file mà công cụ so dòng không xử lý nổi (cùng nội dung nhưng khác thứ tự,
+  khác khoảng trắng).
+- **Nhược điểm / giới hạn**:
+  - RAM khoảng 40 byte mỗi bản ghi của file A: 50 triệu bản ghi cần khoảng 2 GB. Nếu vượt ngưỡng thì
+    chia ngăn theo hash ra đĩa (làm sau, khi đo thấy cần).
+  - Hai file 20 GB cần khoảng 35 s lập chỉ mục mỗi file, cộng thời gian quét.
 
 ### Các phương án hoãn lại
 
 | Tính năng | GT | PT | Điều kiện kích hoạt |
 |---|---|---|---|
-| NDJSON / JSON Lines | 3 | 3 | Có dữ liệu thực ở dạng một bản ghi mỗi dòng |
-| Cache chỉ mục ra đĩa | 2 | 2 | Thường xuyên mở lại cùng một file từ 5 GB trở lên. File cache lớn bằng RAM chỉ mục, nên trên ổ chậm có thể không nhanh hơn |
-| Lập chỉ mục song song / SIMD | 2 | 5 | Thời gian mở file từ 10 GB trở lên thành điểm nghẽn |
-| So sánh 2 file | 3 | 4 | Có nhu cầu so dữ liệu giữa hai kỳ |
+| Cache chỉ mục ra đĩa | 2 | 2 | File thường dưới 5 GB (mở dưới 9 s); file lớn nhất khoảng 20 GB (mở khoảng 35 s). Kích hoạt khi phải mở lại file 10–20 GB nhiều lần mỗi ngày |
+| Lập chỉ mục song song / SIMD | 2 | 5 | Kích hoạt nếu 35 s khi mở file 20 GB bị coi là điểm nghẽn, hoặc RAM chỉ mục của file 20 GB vượt RAM máy (cần đo trên file thật) |
 | Regex | 2 | 3 | Có yêu cầu tìm theo mẫu cụ thể |
 | LRU giải phóng nút | 1 | 2 | RAM của cây vượt 1 GB trong thực tế |
 
@@ -136,11 +151,15 @@ Dùng chung lớp duyệt mảng với tính năng 2 và 3.
 - **Khó hơn**:
   - `matcher` phức tạp hơn.
   - Có thêm chế độ xem bảng, nên phải đồng bộ lựa chọn giữa cây và bảng.
-- **Cần xem lại**: số bản ghi mẫu khi suy cột; hiệu năng tìm không dấu trên file 1 GiB.
+- **Cần xem lại**: số bản ghi mẫu khi suy cột; hiệu năng tìm không dấu trên file 1 GiB; RAM của so sánh
+  hai file khi số bản ghi trên 50 triệu.
 
 ## Việc cần làm
 
-1. [ ] Chốt các điều kiện kích hoạt, rồi chuyển ADR sang trạng thái "Chấp nhận".
+1. [x] Chốt phạm vi: không làm NDJSON và che trường nhạy cảm; thêm so sánh hai file (v0.6). File
+   thường dưới 5 GB, lớn nhất khoảng 20 GB, nên cache chỉ mục và song song tiếp tục hoãn.
 2. [ ] v0.4: tìm không dấu.
 3. [ ] v0.4: xem dạng bảng + xuất CSV (GUI và CLI).
-4. [ ] v0.5: lớp duyệt mảng dùng chung, rồi lọc theo điều kiện, thống kê trường và che trường nhạy cảm.
+4. [ ] v0.5: lớp duyệt mảng dùng chung, rồi lọc theo điều kiện và thống kê trường.
+5. [ ] v0.6: so sánh hai file theo khoá (GUI + CLI `diff`).
+6. [ ] Đo trên file khoảng 20 GB: thời gian mở, RAM chỉ mục.
