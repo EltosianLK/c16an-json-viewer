@@ -10,6 +10,7 @@ pub mod error;
 pub mod format;
 pub mod index;
 pub mod location;
+pub mod matcher;
 pub mod navigator;
 pub mod output;
 pub mod path;

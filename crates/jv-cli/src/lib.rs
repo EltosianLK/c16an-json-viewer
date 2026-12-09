@@ -80,6 +80,7 @@ enum Cmd {
         tab: bool,
     },
     /// Liệt kê mọi nút khớp (dòng, đường dẫn, xem trước), mỗi kết quả một dòng TSV.
+    /// Mặc định phân biệt hoa thường như `grep`; `-i` để bỏ.
     /// Gõ `'"abc"'` (có ngoặc kép) để chỉ khớp khoá / giá trị đúng bằng `abc`.
     Find {
         /// File JSON.
@@ -89,6 +90,9 @@ enum Cmd {
         /// Số kết quả tối đa.
         #[arg(long, default_value_t = FIND_ALL_LIMIT)]
         limit: usize,
+        /// Không phân biệt hoa thường (`hà nội` khớp cả `HÀ NỘI`).
+        #[arg(short, long)]
+        ignore_case: bool,
     },
     /// Nén file thành .zip (Deflate mức 9, giữ tên file): `a.json` → `a.zip`.
     Zip {
@@ -157,7 +161,12 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
             tools::cmd_format(&file, out.as_deref(), style)
         }
         Cmd::Zip { file, out } => tools::cmd_zip(&file, out.as_deref()),
-        Cmd::Find { file, query, limit } => cmd_find(&file, &query, limit),
+        Cmd::Find {
+            file,
+            query,
+            limit,
+            ignore_case,
+        } => cmd_find(&file, Query::parse(&query).ignore_case(ignore_case), limit),
         Cmd::Gen {
             out,
             size_mb,
@@ -251,7 +260,7 @@ fn cmd_get(file: &Path, path: &str, verbose: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn cmd_find(file: &Path, query: &str, limit: usize) -> anyhow::Result<()> {
+fn cmd_find(file: &Path, query: Query, limit: usize) -> anyhow::Result<()> {
     let (src, idx, _) = open_and_index(file)?;
     let len = src.len();
     let nav = Navigator::new(Arc::new(src), Arc::new(idx), Config::default().page);
@@ -266,7 +275,7 @@ fn cmd_find(file: &Path, query: &str, limit: usize) -> anyhow::Result<()> {
         }
     };
     let (found, secs) = with_progress("Đang tìm", len, |p| {
-        Query::parse(query).find_all(&nav, limit, p, &stop, &mut on_hit)
+        query.find_all(&nav, limit, p, &stop, &mut on_hit)
     });
     written?;
     out.flush()?;

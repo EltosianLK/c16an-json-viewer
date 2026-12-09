@@ -32,6 +32,8 @@ pub enum Command {
     FindPrev,
     /// Liệt kê mọi kết quả vào bảng dưới cây.
     FindAll,
+    /// Bật / tắt phân biệt hoa thường khi tìm.
+    ToggleMatchCase,
     /// Copy JSONPath của nút đang chọn.
     CopyPath,
     /// Copy giá trị raw của nút đang chọn.
@@ -117,6 +119,15 @@ impl JvApp {
                 self.start_search(move || repaint.request_repaint());
             }
             Command::FindPrev => self.step_result(false),
+            Command::ToggleMatchCase => {
+                self.search.match_case ^= true;
+                let state = if self.search.match_case {
+                    "bật"
+                } else {
+                    "tắt"
+                };
+                self.set_status(&format!("Phân biệt hoa thường: {state}."), false);
+            }
             Command::FindAll => {
                 let repaint = ctx.clone();
                 self.start_find_all(move || repaint.request_repaint());
@@ -164,6 +175,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("F3", "Tìm tiếp (quay vòng về đầu)"),
     ("Ctrl+Shift+F", "Tìm tất cả — liệt kê mọi kết quả"),
     ("F3 / Shift+F3", "Kết quả kế / trước trong bảng Tìm tất cả"),
+    ("Alt+C", "Bật / tắt phân biệt hoa thường khi tìm"),
     ("Ctrl+C", "Copy đường dẫn JSONPath"),
     ("F7", "Kiểm tra cấu trúc JSON (báo dòng, cột lỗi)"),
     ("↑ / ↓", "Chọn dòng trên / dưới"),

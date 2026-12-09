@@ -134,6 +134,10 @@ impl JvApp {
                  KH00001 (không khớp KH000012).",
             )
             .clicked();
+        ui.toggle_value(&mut self.search.match_case, "Aa")
+            .on_hover_text(
+                "Phân biệt hoa thường (Alt+C). Mặc định tắt: \"hà nội\" khớp cả \"HÀ NỘI\", \"Hà Nội\".",
+            );
         let edit = ui.add_enabled(
             self.doc.is_some(),
             TextEdit::singleline(&mut self.search.query)

@@ -92,6 +92,7 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 | `Ctrl+F` | Đưa con trỏ vào ô tìm kiếm (`Enter` để tìm) |
 | `F3` | Tìm tiếp; hết file thì quay vòng về đầu |
 | `Ctrl+Shift+F` | Tìm tất cả: liệt kê mọi kết quả vào bảng dưới cây |
+| `Alt+C` | Bật / tắt phân biệt hoa thường khi tìm (nút **Aa**) |
 | `F3` / `Shift+F3` (bảng Tìm tất cả đang mở) | Kết quả kế tiếp / trước đó trong bảng |
 | `Ctrl+C` | Copy JSONPath của nút đang chọn |
 | `F7` | Kiểm tra cấu trúc JSON (báo dòng, cột lỗi) |
@@ -105,7 +106,7 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 Thanh menu:
 - **Tệp**: Mở file…, Lưu, Lưu thành…, Thoát.
 - **Sửa**: Hoàn tác, Làm lại, Sửa giá trị…, Đổi tên khoá…, Thêm phần tử phía sau…, Thêm phần tử
-  vào cuối…, Xoá, Tìm…, Tìm tiếp, Tìm tất cả, Copy đường dẫn, Copy giá trị.
+  vào cuối…, Xoá, Tìm…, Tìm tiếp, Tìm tất cả, Phân biệt hoa thường, Copy đường dẫn, Copy giá trị.
 - **Xem**: Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
 - **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
   (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Nén thành file .zip.
@@ -122,8 +123,12 @@ Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm x�
 | `"300"` | số, chuỗi hoặc khoá đúng bằng 300 | `300`, `"300"`; không khớp `3000`, `-300` |
 | `"true"`, `"null"` | giá trị `true` / `null` | |
 
-`F3` tìm kết quả kế tiếp, hết file thì quay về đầu; dòng trạng thái ghi "(khớp chính xác)" khi tìm trong
-ngoặc kép.
+**Hoa thường**: mặc định **không phân biệt**, đúng cả chữ có dấu: `hà nội` khớp `HÀ NỘI`, `Hà Nội`;
+`đ` khớp `Đ`. Bấm nút **Aa** cạnh ô tìm kiếm (hoặc `Alt+C`) để bật phân biệt hoa thường; áp dụng cho
+cả tìm thường, tìm chính xác và Tìm tất cả.
+
+`F3` tìm kết quả kế tiếp, hết file thì quay về đầu; dòng trạng thái ghi chế độ đang dùng, ví dụ
+"(khớp chính xác, phân biệt hoa thường)".
 
 **Tìm tất cả** (nút cạnh ô tìm kiếm hoặc `Ctrl+Shift+F`) mở bảng kết quả dưới cây: mỗi dòng ghi số dòng
 trong file, đường dẫn JSONPath và giá trị xem trước; kết quả hiện dần trong khi đang tìm, bấm **Huỷ** để
@@ -220,6 +225,7 @@ c16an-json-viewer zip data.json -o D:\gui-di\data.zip
 # Tìm tất cả: mỗi kết quả một dòng TSV "dòng<TAB>đường dẫn<TAB>xem trước"; tổng kết in ra stderr
 c16an-json-viewer find data.json KH0001                  # chứa chuỗi
 c16an-json-viewer find data.json '"KH0001"' --limit 100  # khớp chính xác, tối đa 100 kết quả
+c16an-json-viewer find -i data.json 'hà nội'             # không phân biệt hoa thường
 
 # In giá trị raw theo JSONPath (dán được đường dẫn copy từ GUI)
 c16an-json-viewer get data.json '$.data[60000006].k'
@@ -269,7 +275,9 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
   dạng `deep` cần ~5 GB RAM index. Mảng chỉ chứa số hoặc chuỗi tốn rất ít.
 - **Lần đầu bung một trang sâu trong mảng lớn** phải duyệt toàn bộ container đó một lần để lập
   checkpoint, mất khoảng 0,6–0,9 s cho 50–70 triệu phần tử. Kết quả được cache nên các lần sau tức thì.
-- **Tìm kiếm phân biệt hoa thường**, áp dụng trên cả key lẫn value. Tìm thường là so khớp byte thô theo
+- **Tìm kiếm** áp dụng trên cả key lẫn value. Không phân biệt hoa thường chỉ gộp các cặp chữ hoa/thường
+  cùng độ dài UTF-8 (đủ cho tiếng Việt và mọi chữ Latin thông dụng); vài ký tự hiếm như `ẞ`, `İ`, dấu
+  Kelvin `K` chỉ khớp đúng như gõ. Tìm thường là so khớp byte thô theo
   dạng đã escape trong file (ví dụ `\"`), không theo chuỗi đã decode. Tìm chính xác (`"…"`) tự escape
   `"` và `\` trong câu tìm, nhưng chuỗi trong file viết bằng mã `\u00e9` thay cho `é` sẽ không khớp.
 - **Key trùng trong object**: mỗi key hiển thị như một dòng riêng; lệnh `get` và JSONPath lấy key

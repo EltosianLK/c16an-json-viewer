@@ -1,4 +1,5 @@
-//! Tìm trong toàn file (phân biệt hoa thường, cả key lẫn value), hai chế độ ([`Query`]):
+//! Tìm trong toàn file (cả key lẫn value; phân biệt hoa thường hoặc không, xem
+//! [`crate::matcher`]), hai chế độ ([`Query`]):
 //! - gõ thường `abc` → chuỗi byte thô chứa `abc` ở bất cứ đâu;
 //! - gõ trong ngoặc kép `"abc"` → **khớp chính xác**: một key, một chuỗi hay một số /
 //!   `true` / `false` / `null` có giá trị đúng bằng `abc` (không khớp `xabc`, `abc1`).
@@ -13,6 +14,7 @@ use memchr::memmem::Finder;
 use crate::edit::quote;
 use crate::error::{JvError, Result};
 use crate::index::Span;
+use crate::matcher::Matcher;
 use crate::navigator::{ChildEntry, Locator, Navigator};
 use crate::path::format_path;
 use crate::preview::preview;
@@ -23,35 +25,47 @@ pub const DEFAULT_CHUNK: usize = 64 << 20;
 
 /// Câu tìm kiếm đã phân tích.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Query {
-    /// Chứa chuỗi byte này ở bất cứ đâu.
-    Contains(Vec<u8>),
-    /// Khớp chính xác cả token; byte là nội dung đã escape như trong file (không có `"`).
-    Exact(Vec<u8>),
+pub struct Query {
+    /// Chuỗi byte cần tìm; chế độ chính xác: nội dung đã escape như trong file (không có `"`).
+    pub needle: Vec<u8>,
+    /// Khớp chính xác cả token (key, chuỗi, số, literal) thay vì chuỗi con bất kỳ.
+    pub exact: bool,
+    /// Không phân biệt hoa thường.
+    pub ignore_case: bool,
 }
 
 impl Query {
-    /// `"abc"` (ngoặc kép hai đầu, bên trong không rỗng) → [`Query::Exact`]; còn lại →
-    /// [`Query::Contains`] nguyên văn.
+    /// `"abc"` (ngoặc kép hai đầu, bên trong không rỗng) → khớp chính xác `abc`; còn lại →
+    /// chuỗi con nguyên văn. Phân biệt hoa thường (xem [`Query::ignore_case`]).
     pub fn parse(text: &str) -> Self {
         let inner = text
             .strip_prefix('"')
             .and_then(|t| t.strip_suffix('"'))
             .filter(|t| !t.is_empty());
-        match inner {
+        let (needle, exact) = match inner {
             Some(inner) => {
                 let quoted = quote(inner);
-                Self::Exact(quoted.as_bytes()[1..quoted.len() - 1].to_vec())
+                (quoted.as_bytes()[1..quoted.len() - 1].to_vec(), true)
             }
-            None => Self::Contains(text.as_bytes().to_vec()),
+            None => (text.as_bytes().to_vec(), false),
+        };
+        Self {
+            needle,
+            exact,
+            ignore_case: false,
         }
     }
 
-    /// Chuỗi byte cần tìm thô (ứng viên).
-    pub fn needle(&self) -> &[u8] {
-        match self {
-            Self::Contains(n) | Self::Exact(n) => n,
+    /// Đặt chế độ không phân biệt hoa thường.
+    pub fn ignore_case(self, ignore_case: bool) -> Self {
+        Self {
+            ignore_case,
+            ..self
         }
+    }
+
+    fn matcher(&self) -> Matcher {
+        Matcher::new(&self.needle, self.ignore_case)
     }
 
     /// Tìm từ `from`, hết file thì quay vòng về đầu (xem [`find_wrapping`]).
@@ -64,14 +78,14 @@ impl Query {
         cancel: &AtomicBool,
     ) -> Result<Option<u64>> {
         let bytes = nav.bytes();
-        match self {
-            Self::Contains(n) => find_wrapping(bytes, n, from, chunk, progress, cancel),
-            Self::Exact(n) => {
-                let mut loc = nav.locator();
-                let mut accept = |i: usize| is_exact(&mut loc, bytes, i, n.len());
-                find_matching_wrapping(bytes, n, from, chunk, progress, cancel, &mut accept)
-            }
-        }
+        let m = self.matcher();
+        let mut loc = nav.locator();
+        let len = m.len();
+        let mut accept = |i: usize| match self.exact {
+            true => is_exact(&mut loc, bytes, i, len),
+            false => Ok(true),
+        };
+        find_matching_wrapping(bytes, &m, from, chunk, progress, cancel, &mut accept)
     }
 }
 
@@ -123,6 +137,8 @@ impl Query {
         on_hit: &mut dyn FnMut(Hit),
     ) -> Result<FindAll> {
         let bytes = nav.bytes();
+        let m = self.matcher();
+        let len = m.len();
         // Một bộ định vị cho cả lượt quét: offset tăng dần nên không phải đi lại từ gốc.
         let mut loc = nav.locator();
         let (mut resume, mut line, mut counted) = (0u64, 1u64, 0usize);
@@ -133,10 +149,8 @@ impl Query {
             if at < resume {
                 return Ok(false);
             }
-            if let Self::Exact(n) = self {
-                if !is_exact(&mut loc, bytes, i, n.len())? {
-                    return Ok(false);
-                }
+            if self.exact && !is_exact(&mut loc, bytes, i, len)? {
+                return Ok(false);
             }
             let entry = loc.locate(at)?;
             resume = resume_after(&entry, at);
@@ -159,10 +173,9 @@ impl Query {
             Ok(false)
         };
         let range = 0..bytes.len();
-        let needle = self.needle();
         let more = find_matching_in_range(
             bytes,
-            needle,
+            &m,
             range,
             DEFAULT_CHUNK,
             progress,
@@ -235,8 +248,8 @@ pub fn find_in_range(
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
 ) -> Result<Option<u64>> {
-    let range = start..end;
-    find_matching_in_range(bytes, needle, range, chunk, progress, cancel, &mut |_| {
+    let m = Matcher::new(needle, false);
+    find_matching_in_range(bytes, &m, start..end, chunk, progress, cancel, &mut |_| {
         Ok(true)
     })
 }
@@ -245,7 +258,7 @@ pub fn find_in_range(
 /// tiếp từ `i + 1`.
 fn find_matching_in_range(
     bytes: &[u8],
-    needle: &[u8],
+    m: &Matcher,
     range: std::ops::Range<usize>,
     chunk: usize,
     progress: &dyn Fn(u64),
@@ -253,12 +266,11 @@ fn find_matching_in_range(
     accept: &mut dyn FnMut(usize) -> Result<bool>,
 ) -> Result<Option<u64>> {
     let (start, end) = (range.start, range.end);
-    if needle.is_empty() {
+    if m.is_empty() {
         return Ok(None);
     }
-    let finder = Finder::new(needle);
     let end = end.min(bytes.len());
-    let chunk = chunk.max(needle.len());
+    let chunk = chunk.max(m.len());
     let mut pos = start;
     while pos < end {
         if cancel.load(Ordering::Relaxed) {
@@ -266,9 +278,9 @@ fn find_matching_in_range(
         }
         let chunk_end = (pos + chunk).min(end);
         // Cho phép kết quả bắt đầu trước `chunk_end` nhưng kết thúc sau nó.
-        let window_end = (chunk_end + needle.len() - 1).min(bytes.len());
+        let window_end = (chunk_end + m.len() - 1).min(bytes.len());
         let mut from = pos;
-        while let Some(i) = finder.find(&bytes[from..window_end]).map(|i| from + i) {
+        while let Some(i) = m.find(&bytes[from..window_end]).map(|i| from + i) {
             if i >= chunk_end {
                 break;
             }
@@ -293,14 +305,13 @@ pub fn find_wrapping(
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
 ) -> Result<Option<u64>> {
-    find_matching_wrapping(bytes, needle, from, chunk, progress, cancel, &mut |_| {
-        Ok(true)
-    })
+    let m = Matcher::new(needle, false);
+    find_matching_wrapping(bytes, &m, from, chunk, progress, cancel, &mut |_| Ok(true))
 }
 
 fn find_matching_wrapping(
     bytes: &[u8],
-    needle: &[u8],
+    m: &Matcher,
     from: u64,
     chunk: usize,
     progress: &dyn Fn(u64),
@@ -309,13 +320,13 @@ fn find_matching_wrapping(
 ) -> Result<Option<u64>> {
     let from = usize::try_from(from).unwrap_or(usize::MAX).min(bytes.len());
     let tail = from..bytes.len();
-    let first = find_matching_in_range(bytes, needle, tail, chunk, progress, cancel, accept)?;
+    let first = find_matching_in_range(bytes, m, tail, chunk, progress, cancel, accept)?;
     if first.is_some() {
         return Ok(first);
     }
     let done = (bytes.len() - from) as u64;
     let shifted = |p: u64| progress(done + p);
-    find_matching_in_range(bytes, needle, 0..from, chunk, &shifted, cancel, accept)
+    find_matching_in_range(bytes, m, 0..from, chunk, &shifted, cancel, accept)
 }
 
 #[cfg(test)]
@@ -395,11 +406,17 @@ mod tests {
 
     #[test]
     fn query_parse() {
-        assert_eq!(Query::parse("abc"), Query::Contains(b"abc".to_vec()));
-        assert_eq!(Query::parse("\"abc\""), Query::Exact(b"abc".to_vec()));
-        assert_eq!(Query::parse("\"a\"b\""), Query::Exact(br#"a\"b"#.to_vec()));
-        assert_eq!(Query::parse("\"\""), Query::Contains(b"\"\"".to_vec()));
-        assert_eq!(Query::parse("\""), Query::Contains(b"\"".to_vec()));
+        let q = |n: &[u8], exact| Query {
+            needle: n.to_vec(),
+            exact,
+            ignore_case: false,
+        };
+        assert_eq!(Query::parse("abc"), q(b"abc", false));
+        assert_eq!(Query::parse("\"abc\""), q(b"abc", true));
+        assert_eq!(Query::parse("\"a\"b\""), q(br#"a\"b"#, true));
+        assert_eq!(Query::parse("\"\""), q(b"\"\"", false));
+        assert_eq!(Query::parse("\""), q(b"\"", false));
+        assert!(Query::parse("x").ignore_case(true).ignore_case);
     }
 
     #[test]
@@ -443,13 +460,25 @@ mod tests {
     }
 
     fn all(json: &str, query: &str, limit: usize) -> (Vec<(u64, String, String)>, FindAll) {
+        all_with(json, Query::parse(query), limit)
+    }
+
+    fn paths(json: &str, query: Query) -> Vec<String> {
+        all_with(json, query, 100)
+            .0
+            .into_iter()
+            .map(|h| h.1)
+            .collect()
+    }
+
+    fn all_with(json: &str, query: Query, limit: usize) -> (Vec<(u64, String, String)>, FindAll) {
         use crate::index::StructuralIndex;
         use std::sync::Arc;
         let bytes = json.as_bytes().to_vec();
         let index = StructuralIndex::build(&bytes, &|_| {}, &no_cancel()).unwrap();
         let nav = Navigator::new(Arc::new(bytes), Arc::new(index), 2);
         let mut hits = Vec::new();
-        let summary = Query::parse(query)
+        let summary = query
             .find_all(&nav, limit, &|_| {}, &no_cancel(), &mut |h| {
                 hits.push((h.line, h.path, h.preview))
             })
@@ -477,6 +506,56 @@ mod tests {
         let (exact, _) = all(j, "\"KH01\"", 100);
         assert_eq!(exact.len(), 1);
         assert_eq!(exact[0].1, "$.KH01");
+    }
+
+    #[test]
+    fn ignore_case_in_both_modes() {
+        let j = r#"{"TP":"HÀ NỘI","tp":"Hà Nội 2","x":"hà nội","Đà":"đà nẵng"}"#;
+        let q = |t: &str| Query::parse(t).ignore_case(true);
+        assert_eq!(paths(j, q("hà nội")), ["$.TP", "$.tp", "$.x"]);
+        assert_eq!(
+            paths(j, Query::parse("hà nội")),
+            ["$.x"],
+            "mặc định phân biệt"
+        );
+        assert_eq!(
+            paths(j, q("\"HÀ NỘI\"")),
+            ["$.TP", "$.x"],
+            "chính xác: bỏ \"Hà Nội 2\""
+        );
+        assert_eq!(
+            paths(j, q("\"tp\"")),
+            ["$.TP", "$.tp"],
+            "khoá cũng không phân biệt"
+        );
+        assert_eq!(
+            paths(j, q("ĐÀ")),
+            ["$['Đà']"],
+            "khoá và giá trị cùng nút: một kết quả"
+        );
+        let mut nav_hits = 0;
+        let bytes = j.as_bytes();
+        let index = crate::index::StructuralIndex::build(bytes, &|_| {}, &no_cancel()).unwrap();
+        let nav = Navigator::new(
+            std::sync::Arc::new(bytes.to_vec()),
+            std::sync::Arc::new(index),
+            2,
+        );
+        let mut from = 0;
+        while let Some(i) = q("NỘI")
+            .find_wrapping(&nav, from, 8, &|_| {}, &no_cancel())
+            .unwrap()
+        {
+            if i < from {
+                break;
+            }
+            nav_hits += 1;
+            from = i + 1;
+        }
+        assert_eq!(
+            nav_hits, 3,
+            "F3 tìm tiếp cũng không phân biệt (khối nhỏ, gối ranh giới)"
+        );
     }
 
     #[test]

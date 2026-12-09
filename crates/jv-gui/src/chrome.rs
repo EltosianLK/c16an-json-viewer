@@ -37,6 +37,9 @@ impl JvApp {
                     "Ctrl+Shift+F",
                     &mut picked,
                 );
+                let case = if self.search.match_case { "✔ " } else { "" };
+                let label = format!("{case}Phân biệt hoa thường");
+                self.item(ui, Command::ToggleMatchCase, &label, "Alt+C", &mut picked);
                 ui.separator();
                 self.item(
                     ui,

@@ -209,6 +209,37 @@ fn find_all_lists_hits_and_f3_walks_the_list() {
 }
 
 #[test]
+fn search_ignores_case_until_alt_c() {
+    let s = r#"{"a":"HÀ NỘI","b":"hà nội"}"#;
+    let mut h = Harness::with_json(s);
+    assert!(
+        !h.app.search.match_case,
+        "mặc định không phân biệt hoa thường"
+    );
+    h.app.search.query = "hà nội".into();
+    h.press(Key::F, Modifiers::COMMAND | Modifiers::SHIFT);
+    h.run_until(|a| a.search.results.as_ref().is_some_and(|r| r.job().is_none()));
+    let r = h.app.search.results.as_ref().unwrap();
+    let got: Vec<&str> = r.hits.iter().map(|x| x.path.as_str()).collect();
+    assert_eq!(got, ["$.a", "$.b"]);
+    h.press(Key::C, Modifiers::ALT);
+    assert!(h.app.search.match_case);
+    assert!(
+        !crate::command::Command::FindPrev.enabled(&h.app),
+        "bảng cũ chạy với tuỳ chọn khác: F3 không đi theo bảng"
+    );
+    h.press(Key::F, Modifiers::COMMAND | Modifiers::SHIFT);
+    h.run_until(|a| a.search.results.as_ref().is_some_and(|r| r.job().is_none()));
+    let r = h.app.search.results.as_ref().unwrap();
+    assert_eq!(r.hits.len(), 1);
+    assert!(
+        r.header().contains("phân biệt hoa thường"),
+        "{}",
+        r.header()
+    );
+}
+
+#[test]
 fn find_all_is_cleared_by_edit() {
     let (mut h, _dir, _path) = open_temp(b"[\"x\",\"x\"]");
     h.app.search.query = "x".into();

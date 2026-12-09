@@ -49,6 +49,8 @@ pub struct Status {
 pub struct Search {
     /// Nội dung ô tìm kiếm.
     pub query: String,
+    /// Phân biệt hoa thường (nút `Aa`; mặc định không phân biệt).
+    pub match_case: bool,
     /// (chuỗi, offset) của kết quả gần nhất — F3 tìm tiếp sau offset này.
     last: Option<(String, u64)>,
     /// Job đang chạy kèm chuỗi đang tìm.
@@ -58,13 +60,31 @@ pub struct Search {
 }
 
 impl Search {
-    /// Bỏ mọi thứ suy ra từ dữ liệu cũ (offset không còn đúng), giữ câu đang gõ.
+    /// Bỏ mọi thứ suy ra từ dữ liệu cũ (offset không còn đúng), giữ câu đang gõ và tuỳ chọn.
     /// Gọi ở mọi chỗ thay tài liệu.
     pub fn invalidate(&mut self) {
         *self = Search {
             query: std::mem::take(&mut self.query),
+            match_case: self.match_case,
             ..Search::default()
         };
+    }
+
+    /// `text` đã phân tích theo tuỳ chọn hoa thường hiện tại.
+    pub fn parse(&self, text: &str) -> Query {
+        Query::parse(text).ignore_case(!self.match_case)
+    }
+}
+
+/// Ghi chú chế độ cho dòng trạng thái, ví dụ ` (khớp chính xác, phân biệt hoa thường)`.
+pub fn mode_note(query: &Query) -> String {
+    let exact = query.exact.then_some("khớp chính xác");
+    let case = (!query.ignore_case).then_some("phân biệt hoa thường");
+    let notes: Vec<&str> = exact.into_iter().chain(case).collect();
+    if notes.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", notes.join(", "))
     }
 }
 
@@ -155,7 +175,7 @@ impl JvApp {
         };
         let nav = doc.tree().shared_navigator();
         let label = format!("Đang tìm “{query}”");
-        let parsed = Query::parse(&query);
+        let parsed = self.search.parse(&query);
         let job = Job::spawn(label, doc.len(), notify, move |progress, cancel| {
             let hit = parsed.find_wrapping(&nav, from, DEFAULT_CHUNK, progress, cancel)?;
             // Lập checkpoint ở đây để reveal trên luồng UI chỉ còn đọc cache.
@@ -247,10 +267,7 @@ impl JvApp {
 
     fn on_search_done(&mut self, result: Result<Option<u64>, JvError>, query: String) {
         let Some(doc) = self.doc.as_mut() else { return };
-        let mode = match Query::parse(&query) {
-            Query::Exact(_) => " (khớp chính xác)",
-            Query::Contains(_) => "",
-        };
+        let mode = mode_note(&self.search.parse(&query));
         match result.and_then(|hit| hit.map(|off| doc.reveal(off).map(|_| off)).transpose()) {
             Ok(Some(offset)) => {
                 let msg = format!(
@@ -325,6 +342,7 @@ impl JvApp {
             (keys.find, Command::Find),
             (keys.find_prev, Command::FindPrev),
             (keys.find_next, Command::FindNext),
+            (keys.match_case, Command::ToggleMatchCase),
             (keys.copy, Command::CopyPath),
             (keys.check, Command::Check),
             (keys.save, Command::Save),
@@ -397,6 +415,7 @@ struct Keys {
     find_all: bool,
     find_next: bool,
     find_prev: bool,
+    match_case: bool,
     copy: bool,
     check: bool,
     save: bool,
@@ -428,6 +447,7 @@ impl Keys {
             check: shortcut(i, M::NONE, Key::F7),
             save: shortcut(i, M::COMMAND, Key::S),
             save_as: shortcut(i, M::COMMAND | M::SHIFT, Key::S),
+            match_case: shortcut(i, M::ALT, Key::C),
             ..Keys::default()
         };
         if typing {

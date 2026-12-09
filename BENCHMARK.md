@@ -150,3 +150,18 @@ Xoá một phần tử giữa mảng gốc: áp bản vá (chép dữ liệu) + 
   **> 100 s** (bị ngắt), vì mỗi lần đều quét lại chuỗi 100 MB đứng trước ở cấp gốc.
 - Lần tìm đầu trong mảng lớn tốn thêm thời gian lập checkpoint (lệnh `find` trên `mixed`: 1,17 s,
   gồm ~1 s lập checkpoint cho mảng `data`); checkpoint được cache cho các lần tìm và reveal sau.
+
+## Không phân biệt hoa thường (`find` / `find -i`, release, page cache nóng)
+
+| File | Câu tìm | Phân biệt | Không phân biệt (`-i`) |
+|---|---|---:|---:|
+| `wide` 256 MiB | `zzz` (không có) | 0,04 s | 0,03 s |
+| `mixed` 1,00 GiB | `zzz` (không có) | 0,10 s | 0,08 s |
+| `mixed` 1,00 GiB | `xyzw` (không có) | 0,13 s | 0,14 s |
+| `wide` 256 MiB | `HÀ NỘI` | 0 kết quả, 0,03 s | 10.000, còn nữa, 0,32 s |
+| `mixed` 1,00 GiB | `HÀ NỘI` | 0 kết quả, 0,11 s | 10.000, còn nữa, 1,27 s |
+| `mixed` 1,00 GiB | `"việt nam"` (chính xác) | 0 kết quả, 0,10 s | 10.000, còn nữa, 1,32 s |
+| `mixed` 1,00 GiB | `Việt` | 10.000, 1,11 s | 10.000, 1,33 s |
+
+Thời gian chỉ tính phần tìm (không gồm lập chỉ mục). Lần đầu có kết quả trong mảng `data` gồm ~1 s
+lập checkpoint (được cache).

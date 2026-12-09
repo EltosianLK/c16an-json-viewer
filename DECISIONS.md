@@ -293,3 +293,13 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     câu tìm thay vì cuộn danh sách triệu dòng (YAGNI). Kết quả không cập nhật theo bản sửa (offset
     đổi) mà bị xoá khi sửa hoặc mở file khác. Đường dẫn dài (cây lồng 100.000 cấp) chỉ hiện phần đuôi
     trong bảng; Copy danh sách vẫn ghi đủ.
+89. **Không phân biệt hoa thường: nút `Aa` (Alt+C), mặc định tắt phân biệt** như ô tìm của trình
+    duyệt; CLI `find -i` theo quy ước `grep` (mặc định phân biệt). So khớp theo Unicode bằng
+    `matcher::Matcher`, không chuyển cả file về chữ thường (tốn RAM và làm lệch offset). Chỉ gộp
+    cặp hoa/thường **cùng độ dài UTF-8** (`fold`), nên chỗ khớp luôn dài đúng bằng câu tìm: cơ chế
+    khối gối nhau, xác minh khớp chính xác bằng span và `resume_after` giữ nguyên. Tốc độ: chọn một
+    byte "neo" trong câu tìm có tập giá trị (qua các biến thể hoa/thường) ít gặp nhất theo bảng tần
+    suất ước lượng cho JSON — thường là byte cuối của chữ có dấu (`ộ` = `E1 BB 99`, `Ộ` = `…98`)
+    thay vì byte đầu `E1` rất phổ biến trong tiếng Việt —, tìm bằng `memchr2` rồi mới so cả câu.
+    Quét hết 1 GiB không thấy: 0,08–0,14 s, ngang chế độ phân biệt. Ký tự đổi độ dài khi đổi hoa
+    thường (`ẞ`/`ß`, `İ`, `K` Kelvin) chỉ khớp đúng như gõ — chấp nhận được (YAGNI).
