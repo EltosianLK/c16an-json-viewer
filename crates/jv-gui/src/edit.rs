@@ -338,10 +338,6 @@ impl JvApp {
             Action::Redo => history.redo_patch(),
         };
         let Some(patch) = patch else { return };
-        // Kết quả tìm kiếm cũ trỏ vào dữ liệu cũ.
-        self.search.job = None;
-        self.search.forget_last();
-        self.results = None;
         let view = doc.view_state();
         let nav = doc.tree().shared_navigator();
         let cfg = self.cfg.clone();
@@ -422,6 +418,7 @@ impl JvApp {
         // Không khôi phục được cây (hiếm) thì vẫn giữ dữ liệu đã sửa, chỉ mất trạng thái bung.
         let _ = doc.restore(view, focus);
         self.doc = Some(doc);
+        self.search.invalidate();
         Ok(msg)
     }
 

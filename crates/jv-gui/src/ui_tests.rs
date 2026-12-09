@@ -183,8 +183,8 @@ fn find_all_lists_hits_and_f3_walks_the_list() {
     let mut h = Harness::with_json(s);
     h.app.search.query = "KH01".into();
     h.press(Key::F, Modifiers::COMMAND | Modifiers::SHIFT);
-    h.run_until(|a| a.results.as_ref().is_some_and(|r| r.job.is_none()));
-    let r = h.app.results.as_ref().unwrap();
+    h.run_until(|a| a.search.results.as_ref().is_some_and(|r| r.job().is_none()));
+    let r = h.app.search.results.as_ref().unwrap();
     let got: Vec<(u64, &str)> = r.hits.iter().map(|x| (x.line, x.path.as_str())).collect();
     assert_eq!(got, [(1, "$.a.ma"), (2, "$.b[0]"), (2, "$.b[2]")]);
     assert_eq!(r.header(), "3 kết quả cho “KH01”");
@@ -213,12 +213,12 @@ fn find_all_is_cleared_by_edit() {
     let (mut h, _dir, _path) = open_temp(b"[\"x\",\"x\"]");
     h.app.search.query = "x".into();
     h.command(crate::command::Command::FindAll);
-    h.run_until(|a| a.results.as_ref().is_some_and(|r| r.job.is_none()));
-    assert_eq!(h.app.results.as_ref().unwrap().hits.len(), 2);
+    h.run_until(|a| a.search.results.as_ref().is_some_and(|r| r.job().is_none()));
+    assert_eq!(h.app.search.results.as_ref().unwrap().hits.len(), 2);
     h.select("$[0]");
     h.command(crate::command::Command::Delete);
     assert!(
-        h.app.results.is_none(),
+        h.app.search.results.is_none(),
         "offset cũ không còn đúng sau khi sửa"
     );
 }

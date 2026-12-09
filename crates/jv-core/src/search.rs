@@ -6,7 +6,6 @@
 //! Tìm theo khối để báo tiến độ và huỷ được; các khối gối nhau `needle.len() - 1`
 //! byte nên không bỏ sót kết quả nằm vắt qua ranh giới khối.
 
-use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use memchr::memmem::Finder;
@@ -90,8 +89,17 @@ pub struct Hit {
     pub line: u64,
     /// JSONPath của nút chứa chỗ khớp.
     pub path: String,
-    /// Xem trước giá trị của nút đó.
+    /// Kiểu giá trị của nút đó.
+    pub kind: ValueKind,
+    /// Xem trước giá trị của nút đó (một dòng, ký tự điều khiển đã escape).
     pub preview: String,
+}
+
+impl Hit {
+    /// Một dòng TSV `dòng<TAB>đường dẫn<TAB>xem trước` (không có xuống dòng cuối).
+    pub fn tsv_row(&self) -> String {
+        format!("{}\t{}\t{}", self.line, self.path, self.preview)
+    }
 }
 
 /// Tổng kết "Tìm tất cả".
@@ -115,60 +123,56 @@ impl Query {
         on_hit: &mut dyn FnMut(Hit),
     ) -> Result<FindAll> {
         let bytes = nav.bytes();
-        let needle = self.needle();
-        // Một bộ định vị cho cả lần duyệt: offset tăng dần nên gần như không phải đi lại
-        // từ gốc (tránh quét lại chuỗi rất dài / container lớn đứng trước ở mỗi kết quả).
-        let loc = RefCell::new(nav.locator());
-        let mut accept = |i: usize| match self {
-            Self::Contains(_) => Ok(true),
-            Self::Exact(n) => is_exact(&mut loc.borrow_mut(), bytes, i, n.len()),
-        };
-        let (mut pos, mut line, mut counted) = (0usize, 1u64, 0usize);
-        let mut last_node = None;
-        let mut hits = 0;
-        loop {
-            let shifted = |p: u64| progress(pos as u64 + p);
-            let range = pos..bytes.len();
-            let found = find_matching_in_range(
-                bytes,
-                needle,
-                range,
-                DEFAULT_CHUNK,
-                &shifted,
-                cancel,
-                &mut accept,
-            )?;
-            let Some(i) = found.map(|i| i as usize) else {
-                return Ok(FindAll::done(hits, false));
-            };
-            let mut loc = loc.borrow_mut();
-            let (entry, path) = loc.locate(i as u64)?;
-            // Bỏ qua phần còn lại của khoá / giá trị vô hướng vừa khớp: một nút một kết quả,
-            // và chuỗi rất dài nhiều chỗ khớp không phải định vị lại từ gốc mỗi lần.
-            pos = resume_after(&entry, i as u64) as usize;
-            if last_node == Some(entry.start()) {
-                continue;
+        // Một bộ định vị cho cả lượt quét: offset tăng dần nên không phải đi lại từ gốc.
+        let mut loc = nav.locator();
+        let (mut resume, mut line, mut counted) = (0u64, 1u64, 0usize);
+        let (mut last_node, mut hits) = (None, 0);
+        // Mọi việc nằm trong `accept`; trả `true` (dừng quét) khi đã có kết quả thứ `limit + 1`.
+        let mut accept = |i: usize| {
+            let at = i as u64;
+            if at < resume {
+                return Ok(false);
             }
-            last_node = Some(entry.start());
+            if let Self::Exact(n) = self {
+                if !is_exact(&mut loc, bytes, i, n.len())? {
+                    return Ok(false);
+                }
+            }
+            let entry = loc.locate(at)?;
+            resume = resume_after(&entry, at);
+            if last_node.replace(entry.start()) == Some(entry.start()) {
+                return Ok(false);
+            }
             if hits == limit {
-                return Ok(FindAll::done(hits, true));
+                return Ok(true);
             }
             line += count_lines(&bytes[counted..i]);
             counted = i;
             on_hit(Hit {
-                offset: i as u64,
+                offset: at,
                 line,
-                path: format_path(path),
+                path: format_path(&loc.path()),
+                kind: entry.kind,
                 preview: preview(nav, &entry, HIT_PREVIEW_CHARS),
             });
             hits += 1;
-        }
-    }
-}
-
-impl FindAll {
-    fn done(hits: usize, truncated: bool) -> Self {
-        Self { hits, truncated }
+            Ok(false)
+        };
+        let range = 0..bytes.len();
+        let needle = self.needle();
+        let more = find_matching_in_range(
+            bytes,
+            needle,
+            range,
+            DEFAULT_CHUNK,
+            progress,
+            cancel,
+            &mut accept,
+        )?;
+        Ok(FindAll {
+            hits,
+            truncated: more.is_some(),
+        })
     }
 }
 
@@ -199,7 +203,7 @@ fn is_exact(loc: &mut Locator, b: &[u8], i: usize, len: usize) -> Result<bool> {
     if !quoted && !bare {
         return Ok(false);
     }
-    let e = loc.entry_at(i as u64)?;
+    let e = loc.locate(i as u64)?;
     let (start, end) = (i as u64, (i + len) as u64);
     Ok(if quoted {
         let token = Span {
@@ -318,7 +322,6 @@ fn find_matching_wrapping(
 mod tests {
     use super::*;
     use std::cell::RefCell;
-
     fn no_cancel() -> AtomicBool {
         AtomicBool::new(false)
     }

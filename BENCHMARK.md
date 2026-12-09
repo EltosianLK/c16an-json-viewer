@@ -139,11 +139,12 @@ Xoá một phần tử giữa mảng gốc: áp bản vá (chép dữ liệu) + 
 | File | Câu tìm | Kết quả | Thời gian |
 |---|---|---|---:|
 | `mixed` 1,00 GiB | `zzz` (không có) | 0 | 0,12 s |
-| `mixed` 1,00 GiB | `Việt` (chuỗi 100 MB + mảng `data`) | 10.000, còn nữa | 1,19 s |
-| `mixed` 1,00 GiB | `"Việt Nam"` (chính xác) | 10.000, còn nữa | 0,17 s |
+| `mixed` 1,00 GiB | `Việt` (chuỗi 100 MB + mảng `data`) | 10.000, còn nữa | 1,17 s |
+| `mixed` 1,00 GiB | `"Việt Nam"` (chính xác) | 10.000, còn nữa | 0,11 s |
 | `mixed` 1,00 GiB | `đáy` (đáy chuỗi lồng 100.000 cấp) | 1 | 0,30 s |
-| `wide` 256 MiB | `Hà Nội` | 10.000, còn nữa | 0,41 s |
-| `wide` 256 MiB | `"Hà Nội"` | 10.000, còn nữa | 0,08 s |
+| `wide` 256 MiB | `Hà Nội` | 10.000, còn nữa | 0,30 s |
+| `wide` 256 MiB | `"Hà Nội"` | 10.000, còn nữa | 0,01 s |
+| `wide` 256 MiB | `,` (dấu phân cách, khớp ở mọi container) | 10.000, còn nữa | 0,09 s |
 
 - Trước khi có `Navigator::locator()` (mỗi kết quả định vị lại từ gốc): `Việt` trên `mixed` 1 GiB
   **> 100 s** (bị ngắt), vì mỗi lần đều quét lại chuỗi 100 MB đứng trước ở cấp gốc.

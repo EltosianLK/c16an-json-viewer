@@ -12,6 +12,7 @@ use crate::app::{file_name, JvApp, APP_NAME};
 use crate::command::Command;
 use crate::edit::EditKind;
 use crate::job::Job;
+use crate::results::Results;
 use crate::theme::{Palette, ACCENT};
 
 /// Độ thụt mỗi cấp (px).
@@ -46,13 +47,17 @@ impl JvApp {
         self.update_title(&ctx);
         Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         Panel::top("toolbar").show(ui, |ui| self.toolbar(ui, &pal));
-        let finding = self.results.as_ref().is_some_and(|r| r.job.is_some());
+        let finding = self
+            .search
+            .results
+            .as_ref()
+            .is_some_and(|r| r.job().is_some());
         let busy = self.loading.is_some() || self.search.job.is_some() || self.tool.is_some();
         if busy || finding || self.edit_job.is_some() {
             Panel::top("progress").show(ui, |ui| self.progress(ui));
         }
         Panel::bottom("status").show(ui, |ui| self.status_bar(ui, &pal));
-        if self.results.is_some() {
+        if self.search.results.is_some() {
             Panel::bottom("results")
                 .resizable(true)
                 .default_size(220.0)
@@ -155,7 +160,7 @@ impl JvApp {
         if let Some((job, _)) = &self.search.job {
             cancel |= progress_row(ui, job);
         }
-        if let Some(job) = self.results.as_ref().and_then(|r| r.job.as_ref()) {
+        if let Some(job) = self.search.results.as_ref().and_then(Results::job) {
             cancel |= progress_row(ui, job);
         }
         if let Some(tool) = &self.tool {
@@ -370,7 +375,7 @@ impl RowCtx<'_> {
         let row = self.tree.row(self.id);
         let size = egui::vec2(ui.available_width(), self.height);
         let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-        self.paint_background(ui, rect, resp.hovered());
+        paint_row_background(ui, rect, self.selected, resp.hovered(), self.pal);
         let indent = row.depth.min(MAX_INDENT_LEVELS) as f32 * INDENT;
         let arrow_x = rect.left() + 6.0 + indent;
         let inner = Rect::from_min_max(egui::pos2(arrow_x, rect.top()), rect.max);
@@ -387,17 +392,6 @@ impl RowCtx<'_> {
             actions.push(RowAction::Toggle(self.id));
         } else if resp.clicked() {
             actions.push(RowAction::Select(self.id));
-        }
-    }
-
-    fn paint_background(&self, ui: &Ui, rect: Rect, hovered: bool) {
-        let painter = ui.painter();
-        if self.selected {
-            painter.rect_filled(rect, 0.0, self.pal.row_selected);
-            let bar = Rect::from_min_size(rect.min, egui::vec2(3.0, rect.height()));
-            painter.rect_filled(bar, 0.0, ACCENT);
-        } else if hovered {
-            painter.rect_filled(rect, 0.0, self.pal.row_hover);
         }
     }
 
@@ -454,7 +448,26 @@ fn show_detail_text(ui: &mut Ui, pal: &Palette, text: &str) {
     });
 }
 
-fn kind_color(pal: &Palette, kind: ValueKind) -> Color32 {
+/// Nền một dòng danh sách (cây, bảng kết quả): dòng chọn có vạch nhấn bên trái.
+pub(crate) fn paint_row_background(
+    ui: &Ui,
+    rect: Rect,
+    selected: bool,
+    hovered: bool,
+    pal: &Palette,
+) {
+    let painter = ui.painter();
+    if selected {
+        painter.rect_filled(rect, 0.0, pal.row_selected);
+        let bar = Rect::from_min_size(rect.min, egui::vec2(3.0, rect.height()));
+        painter.rect_filled(bar, 0.0, ACCENT);
+    } else if hovered {
+        painter.rect_filled(rect, 0.0, pal.row_hover);
+    }
+}
+
+/// Màu chữ theo kiểu giá trị.
+pub(crate) fn kind_color(pal: &Palette, kind: ValueKind) -> Color32 {
     match kind {
         ValueKind::String => pal.string,
         ValueKind::Number => pal.number,

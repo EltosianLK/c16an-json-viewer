@@ -53,12 +53,18 @@ pub struct Search {
     last: Option<(String, u64)>,
     /// Job đang chạy kèm chuỗi đang tìm.
     pub job: Option<(Job<Option<u64>>, String)>,
+    /// Bảng kết quả "Tìm tất cả" (Ctrl+Shift+F).
+    pub results: Option<Results>,
 }
 
 impl Search {
-    /// Quên kết quả gần nhất (dữ liệu đã đổi, offset cũ không còn đúng).
-    pub fn forget_last(&mut self) {
-        self.last = None;
+    /// Bỏ mọi thứ suy ra từ dữ liệu cũ (offset không còn đúng), giữ câu đang gõ.
+    /// Gọi ở mọi chỗ thay tài liệu.
+    pub fn invalidate(&mut self) {
+        *self = Search {
+            query: std::mem::take(&mut self.query),
+            ..Search::default()
+        };
     }
 }
 
@@ -80,8 +86,6 @@ pub struct JvApp {
     /// Tên file mở gần nhất (để ghi trên cửa sổ lỗi khi mở thất bại).
     pub last_opened: String,
     pub search: Search,
-    /// Bảng kết quả "Tìm tất cả" (Ctrl+Shift+F).
-    pub results: Option<Results>,
     pub status: Status,
     /// Yêu cầu focus ô tìm kiếm ở frame kế tiếp (Ctrl+F).
     pub focus_search: bool,
@@ -109,7 +113,6 @@ impl JvApp {
             report: None,
             last_opened: String::new(),
             search: Search::default(),
-            results: None,
             status: Status {
                 text: "Mở file JSON (Ctrl+O) hoặc kéo-thả vào cửa sổ.".into(),
                 error: false,
@@ -193,7 +196,7 @@ impl JvApp {
         let loading = self.loading.take().is_some();
         let search = self.search.job.take().is_some();
         let edit = self.edit_job.take().is_some();
-        let all = self.results.as_mut().is_some_and(Results::stop);
+        let all = self.search.results.as_mut().is_some_and(Results::stop);
         if loading | search | edit | all | self.tool.take().is_some() {
             self.set_status("Đã huỷ.", false);
         }
@@ -239,11 +242,7 @@ impl JvApp {
         self.report = None;
         self.editor = None;
         self.edit_job = None;
-        self.results = None;
-        self.search = Search {
-            query: std::mem::take(&mut self.search.query),
-            ..Search::default()
-        };
+        self.search.invalidate();
     }
 
     fn on_search_done(&mut self, result: Result<Option<u64>, JvError>, query: String) {
@@ -419,29 +418,28 @@ struct Keys {
 
 impl Keys {
     fn read(i: &mut egui::InputState, typing: bool) -> Self {
-        // Tổ hợp có Shift đọc trước: `consume_key` không có Shift cũng khớp khi giữ Shift.
+        use Modifiers as M;
         let mut k = Keys {
-            open: i.consume_key(Modifiers::COMMAND, Key::O),
-            find_all: i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::F),
-            find_prev: i.consume_key(Modifiers::SHIFT, Key::F3),
-            check: i.consume_key(Modifiers::NONE, Key::F7),
-            save_as: i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::S),
+            open: shortcut(i, M::COMMAND, Key::O),
+            find: shortcut(i, M::COMMAND, Key::F),
+            find_all: shortcut(i, M::COMMAND | M::SHIFT, Key::F),
+            find_next: shortcut(i, M::NONE, Key::F3),
+            find_prev: shortcut(i, M::SHIFT, Key::F3),
+            check: shortcut(i, M::NONE, Key::F7),
+            save: shortcut(i, M::COMMAND, Key::S),
+            save_as: shortcut(i, M::COMMAND | M::SHIFT, Key::S),
             ..Keys::default()
         };
-        k.find = i.consume_key(Modifiers::COMMAND, Key::F);
-        k.find_next = i.consume_key(Modifiers::NONE, Key::F3);
-        k.save = i.consume_key(Modifiers::COMMAND, Key::S);
         if typing {
             return k;
         }
         // Ctrl+C đến dưới dạng `Event::Copy` (egui-winit), không phải phím C.
         k.copy = i.events.iter().any(|e| matches!(e, Event::Copy));
-        k.redo = i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
-            | i.consume_key(Modifiers::COMMAND, Key::Y);
-        k.undo = i.consume_key(Modifiers::COMMAND, Key::Z);
-        k.edit = i.consume_key(Modifiers::NONE, Key::F2);
-        k.insert = i.consume_key(Modifiers::NONE, Key::Insert);
-        k.delete = i.consume_key(Modifiers::NONE, Key::Delete);
+        k.redo = shortcut(i, M::COMMAND | M::SHIFT, Key::Z) | shortcut(i, M::COMMAND, Key::Y);
+        k.undo = shortcut(i, M::COMMAND, Key::Z);
+        k.edit = shortcut(i, M::NONE, Key::F2);
+        k.insert = shortcut(i, M::NONE, Key::Insert);
+        k.delete = shortcut(i, M::NONE, Key::Delete);
         k.up = i.consume_key(Modifiers::NONE, Key::ArrowUp);
         k.down = i.consume_key(Modifiers::NONE, Key::ArrowDown);
         k.page_up = i.consume_key(Modifiers::NONE, Key::PageUp);
@@ -453,6 +451,16 @@ impl Keys {
             | i.consume_key(Modifiers::NONE, Key::Enter);
         k
     }
+}
+
+/// Tiêu thụ phím tắt `mods`+`key` với đúng tổ hợp phím bổ trợ. `consume_key` của egui bỏ qua
+/// Shift/Alt thừa (Ctrl+F khớp cả Ctrl+Shift+F), nên thứ tự đọc sẽ quyết định lệnh nào chạy.
+fn shortcut(i: &mut egui::InputState, mods: Modifiers, key: Key) -> bool {
+    let pressed = i.events.iter().any(|e| {
+        matches!(e, Event::Key { key: k, pressed: true, modifiers, .. }
+            if *k == key && modifiers.matches_exact(mods))
+    });
+    pressed && i.consume_key(mods, key)
 }
 
 /// Tên file để hiển thị.

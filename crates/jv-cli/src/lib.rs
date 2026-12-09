@@ -11,7 +11,7 @@ use std::fs::File;
 use std::io::{BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -256,14 +256,17 @@ fn cmd_find(file: &Path, query: &str, limit: usize) -> anyhow::Result<()> {
     let len = src.len();
     let nav = Navigator::new(Arc::new(src), Arc::new(idx), Config::default().page);
     let mut out = BufWriter::new(std::io::stdout().lock());
+    // Không ghi được (ví dụ `| head` đã đóng ống) → dừng quét thay vì đọc hết file.
+    let stop = AtomicBool::new(false);
     let mut written = Ok(());
     let mut on_hit = |h: Hit| {
         if written.is_ok() {
-            written = writeln!(out, "{}\t{}\t{}", h.line, h.path, h.preview);
+            written = writeln!(out, "{}", h.tsv_row());
+            stop.store(written.is_err(), Ordering::Relaxed);
         }
     };
     let (found, secs) = with_progress("Đang tìm", len, |p| {
-        Query::parse(query).find_all(&nav, limit, p, &AtomicBool::new(false), &mut on_hit)
+        Query::parse(query).find_all(&nav, limit, p, &stop, &mut on_hit)
     });
     written?;
     out.flush()?;
