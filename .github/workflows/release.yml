@@ -1,4 +1,4 @@
-# Tạo tag `v*` (ví dụ v0.2.0) → build bản Windows 64-bit, đóng gói zip, đính vào GitHub Release.
+# Tạo tag `v*` (ví dụ v0.2.1) → build bản Windows 64-bit, đóng gói zip, đính vào GitHub Release.
 name: Release
 
 on:
