@@ -305,7 +305,7 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 
 - Mỗi lần push lên `main` hoặc mở pull request, GitHub Actions chạy `cargo fmt --check`, `clippy` và
   `cargo test` trên Linux và Windows (`.github/workflows/ci.yml`).
-- Phát hành: tạo tag dạng `v0.2.1` rồi push tag (`git tag v0.2.1 && git push origin v0.2.1`).
+- Phát hành: tạo tag dạng `v0.3.0` rồi push tag (`git tag v0.3.0 && git push origin v0.3.0`).
   Workflow `release.yml` build bản Windows, đóng gói zip (exe, icon, README, LICENSE,
   `packaging/HUONG_DAN.txt`) và đính vào trang Releases.
 
