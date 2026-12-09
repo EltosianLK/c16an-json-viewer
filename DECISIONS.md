@@ -303,3 +303,21 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     thay vì byte đầu `E1` rất phổ biến trong tiếng Việt —, tìm bằng `memchr2` rồi mới so cả câu.
     Quét hết 1 GiB không thấy: 0,08–0,14 s, ngang chế độ phân biệt. Ký tự đổi độ dài khi đổi hoa
     thường (`ẞ`/`ß`, `İ`, `K` Kelvin) chỉ khớp đúng như gõ — chấp nhận được (YAGNI).
+90. **Bỏ dấu tiếng Việt: nút `Bỏ dấu` (Alt+D), CLI `find -a`, mặc định tắt.** Chế độ thứ ba của
+    `Matcher` (`Loose`), độc lập với hoa thường (`Options { ignore_case, ignore_accents }`). Không
+    dùng thư viện chuẩn hoá Unicode: `strip` tra bảng cho đúng 134 chữ có dấu tiếng Việt dựng sẵn
+    (Latin-1, `ă đ ĩ ũ ơ ư`, khối U+1EA0–U+1EF9 theo cặp hoa/thường) và bỏ qua dấu rời
+    U+0300–U+036F, nên khớp cả NFC lẫn NFD mà không biến đổi file. Vì `đ`→`d` và NFD dài hơn NFC,
+    **chỗ khớp không còn dài bằng câu tìm**: `Matcher::find` trả `(vị trí, độ dài)`, các khối gối
+    nhau `max_len - 1` byte (`max_len` = 8 byte mỗi ký tự câu tìm: ký tự ≤ 4 + tối đa 2 dấu rời), và
+    xác minh khớp chính xác / `resume_after` dùng độ dài thật. Thuật toán: neo ở ký tự của câu tìm
+    có ít byte đầu khả dĩ nhất (thường là phụ âm: `n` → `n`/`N`, tìm bằng `memchr2`), so ngược phần
+    trước và so xuôi phần sau từng ký tự. Neo luôn ở đầu ký tự nên chỗ khớp tìm được là trái nhất.
+    Câu tìm toàn nguyên âm (`a` có 5 byte đầu khả dĩ) quét bằng bảng tra 256 byte: chậm hơn
+    (1,4 s / GiB) nhưng hiếm. Giữ `Folded` riêng cho chế độ chỉ bỏ hoa thường vì neo được giữa ký tự
+    (byte cuối của chữ có dấu) nên nhanh hơn với câu tìm tiếng Việt. Chữ có dấu ngoài tiếng Việt
+    (`ä`, `ç`, `ñ`) giữ nguyên (YAGNI; cũng giữ tập byte neo nhỏ).
+91. **Phím tắt Alt+chữ không chèn chữ vào ô đang gõ.** egui gửi `Alt+C` kèm `Event::Text("c")`, nên
+    bấm `Alt+C` (có từ v0.3.0) hay `Alt+D` lúc con trỏ ở ô tìm kiếm vừa bật tuỳ chọn vừa thêm chữ vào
+    câu tìm. `shortcut()` bỏ các sự kiện `Text` của frame khi một phím tắt có Alt khớp (`AltGr` = Ctrl+Alt
+    không khớp `matches_exact(ALT)` nên gõ ký tự bằng AltGr không bị ảnh hưởng).

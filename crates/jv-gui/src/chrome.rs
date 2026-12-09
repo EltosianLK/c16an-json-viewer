@@ -40,6 +40,13 @@ impl JvApp {
                 let case = if self.search.match_case { "✔ " } else { "" };
                 let label = format!("{case}Phân biệt hoa thường");
                 self.item(ui, Command::ToggleMatchCase, &label, "Alt+C", &mut picked);
+                let accents = if self.search.ignore_accents {
+                    "✔ "
+                } else {
+                    ""
+                };
+                let label = format!("{accents}Bỏ dấu");
+                self.item(ui, Command::ToggleAccents, &label, "Alt+D", &mut picked);
                 ui.separator();
                 self.item(
                     ui,

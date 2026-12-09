@@ -1,11 +1,11 @@
-//! Tìm trong toàn file (cả key lẫn value; phân biệt hoa thường hoặc không, xem
+//! Tìm trong toàn file (cả key lẫn value; tuỳ chọn không phân biệt hoa thường / bỏ dấu, xem
 //! [`crate::matcher`]), hai chế độ ([`Query`]):
 //! - gõ thường `abc` → chuỗi byte thô chứa `abc` ở bất cứ đâu;
 //! - gõ trong ngoặc kép `"abc"` → **khớp chính xác**: một key, một chuỗi hay một số /
 //!   `true` / `false` / `null` có giá trị đúng bằng `abc` (không khớp `xabc`, `abc1`).
 //!
-//! Tìm theo khối để báo tiến độ và huỷ được; các khối gối nhau `needle.len() - 1`
-//! byte nên không bỏ sót kết quả nằm vắt qua ranh giới khối.
+//! Tìm theo khối để báo tiến độ và huỷ được; các khối gối nhau `max_len - 1` byte
+//! ([`Matcher::max_len`]) nên không bỏ sót kết quả nằm vắt qua ranh giới khối.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -14,7 +14,7 @@ use memchr::memmem::Finder;
 use crate::edit::quote;
 use crate::error::{JvError, Result};
 use crate::index::Span;
-use crate::matcher::Matcher;
+use crate::matcher::{Matcher, Options};
 use crate::navigator::{ChildEntry, Locator, Navigator};
 use crate::path::format_path;
 use crate::preview::preview;
@@ -32,11 +32,14 @@ pub struct Query {
     pub exact: bool,
     /// Không phân biệt hoa thường.
     pub ignore_case: bool,
+    /// Không phân biệt dấu tiếng Việt (`ha noi` khớp `Hà Nội`).
+    pub ignore_accents: bool,
 }
 
 impl Query {
     /// `"abc"` (ngoặc kép hai đầu, bên trong không rỗng) → khớp chính xác `abc`; còn lại →
-    /// chuỗi con nguyên văn. Phân biệt hoa thường (xem [`Query::ignore_case`]).
+    /// chuỗi con nguyên văn. Phân biệt hoa thường và dấu (xem [`Query::ignore_case`],
+    /// [`Query::ignore_accents`]).
     pub fn parse(text: &str) -> Self {
         let inner = text
             .strip_prefix('"')
@@ -53,6 +56,7 @@ impl Query {
             needle,
             exact,
             ignore_case: false,
+            ignore_accents: false,
         }
     }
 
@@ -64,8 +68,20 @@ impl Query {
         }
     }
 
+    /// Đặt chế độ bỏ dấu.
+    pub fn ignore_accents(self, ignore_accents: bool) -> Self {
+        Self {
+            ignore_accents,
+            ..self
+        }
+    }
+
     fn matcher(&self) -> Matcher {
-        Matcher::new(&self.needle, self.ignore_case)
+        let opts = Options {
+            ignore_case: self.ignore_case,
+            ignore_accents: self.ignore_accents,
+        };
+        Matcher::new(&self.needle, opts)
     }
 
     /// Tìm từ `from`, hết file thì quay vòng về đầu (xem [`find_wrapping`]).
@@ -80,8 +96,7 @@ impl Query {
         let bytes = nav.bytes();
         let m = self.matcher();
         let mut loc = nav.locator();
-        let len = m.len();
-        let mut accept = |i: usize| match self.exact {
+        let mut accept = |i: usize, len: usize| match self.exact {
             true => is_exact(&mut loc, bytes, i, len),
             false => Ok(true),
         };
@@ -138,13 +153,12 @@ impl Query {
     ) -> Result<FindAll> {
         let bytes = nav.bytes();
         let m = self.matcher();
-        let len = m.len();
         // Một bộ định vị cho cả lượt quét: offset tăng dần nên không phải đi lại từ gốc.
         let mut loc = nav.locator();
         let (mut resume, mut line, mut counted) = (0u64, 1u64, 0usize);
         let (mut last_node, mut hits) = (None, 0);
         // Mọi việc nằm trong `accept`; trả `true` (dừng quét) khi đã có kết quả thứ `limit + 1`.
-        let mut accept = |i: usize| {
+        let mut accept = |i: usize, len: usize| {
             let at = i as u64;
             if at < resume {
                 return Ok(false);
@@ -248,14 +262,20 @@ pub fn find_in_range(
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
 ) -> Result<Option<u64>> {
-    let m = Matcher::new(needle, false);
-    find_matching_in_range(bytes, &m, start..end, chunk, progress, cancel, &mut |_| {
-        Ok(true)
-    })
+    let m = Matcher::new(needle, Options::default());
+    find_matching_in_range(
+        bytes,
+        &m,
+        start..end,
+        chunk,
+        progress,
+        cancel,
+        &mut |_, _| Ok(true),
+    )
 }
 
-/// Như [`find_in_range`] nhưng chỉ nhận vị trí `i` khi `accept(i)` đúng; bỏ qua thì tìm
-/// tiếp từ `i + 1`.
+/// Như [`find_in_range`] nhưng chỉ nhận chỗ khớp tại `i` dài `len` khi `accept(i, len)` đúng;
+/// bỏ qua thì tìm tiếp từ `i + 1`.
 fn find_matching_in_range(
     bytes: &[u8],
     m: &Matcher,
@@ -263,14 +283,14 @@ fn find_matching_in_range(
     chunk: usize,
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
-    accept: &mut dyn FnMut(usize) -> Result<bool>,
+    accept: &mut dyn FnMut(usize, usize) -> Result<bool>,
 ) -> Result<Option<u64>> {
     let (start, end) = (range.start, range.end);
     if m.is_empty() {
         return Ok(None);
     }
     let end = end.min(bytes.len());
-    let chunk = chunk.max(m.len());
+    let chunk = chunk.max(m.max_len());
     let mut pos = start;
     while pos < end {
         if cancel.load(Ordering::Relaxed) {
@@ -278,13 +298,14 @@ fn find_matching_in_range(
         }
         let chunk_end = (pos + chunk).min(end);
         // Cho phép kết quả bắt đầu trước `chunk_end` nhưng kết thúc sau nó.
-        let window_end = (chunk_end + m.len() - 1).min(bytes.len());
+        let window_end = (chunk_end + m.max_len() - 1).min(bytes.len());
         let mut from = pos;
-        while let Some(i) = m.find(&bytes[from..window_end]).map(|i| from + i) {
+        while let Some((i, len)) = m.find(&bytes[from..window_end]) {
+            let i = from + i;
             if i >= chunk_end {
                 break;
             }
-            if accept(i)? {
+            if accept(i, len)? {
                 return Ok(Some(i as u64));
             }
             from = i + 1;
@@ -305,8 +326,10 @@ pub fn find_wrapping(
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
 ) -> Result<Option<u64>> {
-    let m = Matcher::new(needle, false);
-    find_matching_wrapping(bytes, &m, from, chunk, progress, cancel, &mut |_| Ok(true))
+    let m = Matcher::new(needle, Options::default());
+    find_matching_wrapping(bytes, &m, from, chunk, progress, cancel, &mut |_, _| {
+        Ok(true)
+    })
 }
 
 fn find_matching_wrapping(
@@ -316,7 +339,7 @@ fn find_matching_wrapping(
     chunk: usize,
     progress: &dyn Fn(u64),
     cancel: &AtomicBool,
-    accept: &mut dyn FnMut(usize) -> Result<bool>,
+    accept: &mut dyn FnMut(usize, usize) -> Result<bool>,
 ) -> Result<Option<u64>> {
     let from = usize::try_from(from).unwrap_or(usize::MAX).min(bytes.len());
     let tail = from..bytes.len();
@@ -410,6 +433,7 @@ mod tests {
             needle: n.to_vec(),
             exact,
             ignore_case: false,
+            ignore_accents: false,
         };
         assert_eq!(Query::parse("abc"), q(b"abc", false));
         assert_eq!(Query::parse("\"abc\""), q(b"abc", true));
@@ -506,6 +530,39 @@ mod tests {
         let (exact, _) = all(j, "\"KH01\"", 100);
         assert_eq!(exact.len(), 1);
         assert_eq!(exact[0].1, "$.KH01");
+    }
+
+    #[test]
+    fn ignore_accents_in_both_modes() {
+        let nfd = "Ha\u{300} No\u{323}\u{302}i";
+        let j = format!(
+            r#"{{"a":"Hà Nội","b":"{nfd}","c":"ha noi 2","Đà Nẵng":1,"d":"Hải","e":"HÀ NỘI"}}"#
+        );
+        let q = |t: &str| Query::parse(t).ignore_case(true).ignore_accents(true);
+        assert_eq!(paths(&j, q("ha noi")), ["$.a", "$.b", "$.c", "$.e"]);
+        assert_eq!(paths(&j, q("\"ha noi\"")), ["$.a", "$.b", "$.e"]);
+        assert_eq!(paths(&j, q("\"da nang\"")), ["$['Đà Nẵng']"]);
+        let accents_only = Query::parse("Ha Noi").ignore_accents(true);
+        assert_eq!(paths(&j, accents_only), ["$.a", "$.b"]);
+        // Khối nhỏ: chỗ khớp NFD dài hơn câu tìm vẫn không bị cắt ở ranh giới khối.
+        let bytes = j.as_bytes();
+        let m = q("noi").matcher();
+        for chunk in 1..12 {
+            let mut found = Vec::new();
+            let mut accept = |i: usize, len: usize| {
+                found.push((i, len));
+                Ok(false)
+            };
+            let range = 0..bytes.len();
+            find_matching_in_range(bytes, &m, range, chunk, &|_| {}, &no_cancel(), &mut accept)
+                .unwrap();
+            let texts: Vec<&str> = found.iter().map(|&(i, n)| &j[i..i + n]).collect();
+            assert_eq!(
+                texts,
+                ["Nội", "No\u{323}\u{302}i", "noi", "NỘI"],
+                "khối {chunk}"
+            );
+        }
     }
 
     #[test]

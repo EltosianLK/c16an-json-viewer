@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{self, Align, Button, Layout, RichText, ScrollArea, Sense, Ui};
 use jv_core::preview::group_digits;
-use jv_core::search::{FindAll, Hit, FIND_ALL_LIMIT};
+use jv_core::search::{FindAll, Hit, Query, FIND_ALL_LIMIT};
 
 use crate::app::{mode_note, JvApp};
 use crate::job::Job;
@@ -33,8 +33,8 @@ enum State {
 pub struct Results {
     /// Câu tìm đã chạy.
     pub query: String,
-    /// Tuỳ chọn phân biệt hoa thường lúc chạy.
-    pub match_case: bool,
+    /// Câu tìm đã phân tích (kèm tuỳ chọn) lúc chạy.
+    pub parsed: Query,
     /// Ghi chú chế độ (khớp chính xác, phân biệt hoa thường) cho tiêu đề.
     note: String,
     /// Kết quả đã nhận, theo thứ tự trong file.
@@ -110,8 +110,8 @@ impl JvApp {
         }
         let nav = doc.tree().shared_navigator();
         let parsed = self.search.parse(&query);
-        let match_case = self.search.match_case;
         let note = mode_note(&parsed);
+        let parsed_copy = parsed.clone();
         let inbox = Arc::new(Mutex::new(Vec::new()));
         let sink = Arc::clone(&inbox);
         let wake = notify.clone();
@@ -131,7 +131,7 @@ impl JvApp {
         });
         self.search.results = Some(Results {
             query,
-            match_case,
+            parsed: parsed_copy,
             note,
             hits: Vec::new(),
             current: None,
@@ -171,9 +171,9 @@ impl JvApp {
     /// F3 / Shift+F3 đi theo bảng khi bảng đang mở cho đúng câu trong ô tìm kiếm.
     pub fn results_active(&self) -> bool {
         let s = &self.search;
-        s.results.as_ref().is_some_and(|r| {
-            !r.hits.is_empty() && r.query == s.query && r.match_case == s.match_case
-        })
+        s.results
+            .as_ref()
+            .is_some_and(|r| !r.hits.is_empty() && r.parsed == s.parse(&s.query))
     }
 
     /// Nhảy tới kết quả kế tiếp (`forward`) hoặc trước đó, quay vòng.

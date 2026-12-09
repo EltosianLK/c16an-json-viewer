@@ -34,6 +34,8 @@ pub enum Command {
     FindAll,
     /// Bật / tắt phân biệt hoa thường khi tìm.
     ToggleMatchCase,
+    /// Bật / tắt bỏ dấu tiếng Việt khi tìm.
+    ToggleAccents,
     /// Copy JSONPath của nút đang chọn.
     CopyPath,
     /// Copy giá trị raw của nút đang chọn.
@@ -121,12 +123,11 @@ impl JvApp {
             Command::FindPrev => self.step_result(false),
             Command::ToggleMatchCase => {
                 self.search.match_case ^= true;
-                let state = if self.search.match_case {
-                    "bật"
-                } else {
-                    "tắt"
-                };
-                self.set_status(&format!("Phân biệt hoa thường: {state}."), false);
+                self.toggled("Phân biệt hoa thường", self.search.match_case);
+            }
+            Command::ToggleAccents => {
+                self.search.ignore_accents ^= true;
+                self.toggled("Bỏ dấu", self.search.ignore_accents);
             }
             Command::FindAll => {
                 let repaint = ctx.clone();
@@ -176,6 +177,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Ctrl+Shift+F", "Tìm tất cả — liệt kê mọi kết quả"),
     ("F3 / Shift+F3", "Kết quả kế / trước trong bảng Tìm tất cả"),
     ("Alt+C", "Bật / tắt phân biệt hoa thường khi tìm"),
+    ("Alt+D", "Bật / tắt bỏ dấu khi tìm (ha noi khớp Hà Nội)"),
     ("Ctrl+C", "Copy đường dẫn JSONPath"),
     ("F7", "Kiểm tra cấu trúc JSON (báo dòng, cột lỗi)"),
     ("↑ / ↓", "Chọn dòng trên / dưới"),
@@ -186,3 +188,11 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Ctrl + / Ctrl −", "Phóng to / thu nhỏ giao diện"),
     ("Nhấp đúp", "Bung / thu nút"),
 ];
+
+impl JvApp {
+    /// Báo trạng thái một tuỳ chọn bật / tắt.
+    fn toggled(&mut self, name: &str, on: bool) {
+        let state = if on { "bật" } else { "tắt" };
+        self.set_status(&format!("{name}: {state}."), false);
+    }
+}

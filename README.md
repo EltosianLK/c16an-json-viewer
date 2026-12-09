@@ -93,6 +93,7 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 | `F3` | Tìm tiếp; hết file thì quay vòng về đầu |
 | `Ctrl+Shift+F` | Tìm tất cả: liệt kê mọi kết quả vào bảng dưới cây |
 | `Alt+C` | Bật / tắt phân biệt hoa thường khi tìm (nút **Aa**) |
+| `Alt+D` | Bật / tắt bỏ dấu khi tìm (nút **Bỏ dấu**) |
 | `F3` / `Shift+F3` (bảng Tìm tất cả đang mở) | Kết quả kế tiếp / trước đó trong bảng |
 | `Ctrl+C` | Copy JSONPath của nút đang chọn |
 | `F7` | Kiểm tra cấu trúc JSON (báo dòng, cột lỗi) |
@@ -106,7 +107,7 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 Thanh menu:
 - **Tệp**: Mở file…, Lưu, Lưu thành…, Thoát.
 - **Sửa**: Hoàn tác, Làm lại, Sửa giá trị…, Đổi tên khoá…, Thêm phần tử phía sau…, Thêm phần tử
-  vào cuối…, Xoá, Tìm…, Tìm tiếp, Tìm tất cả, Phân biệt hoa thường, Copy đường dẫn, Copy giá trị.
+  vào cuối…, Xoá, Tìm…, Tìm tiếp, Tìm tất cả, Phân biệt hoa thường, Bỏ dấu, Copy đường dẫn, Copy giá trị.
 - **Xem**: Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
 - **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
   (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Nén thành file .zip.
@@ -126,6 +127,11 @@ Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm x�
 **Hoa thường**: mặc định **không phân biệt**, đúng cả chữ có dấu: `hà nội` khớp `HÀ NỘI`, `Hà Nội`;
 `đ` khớp `Đ`. Bấm nút **Aa** cạnh ô tìm kiếm (hoặc `Alt+C`) để bật phân biệt hoa thường; áp dụng cho
 cả tìm thường, tìm chính xác và Tìm tất cả.
+
+**Bỏ dấu**: bấm nút **Bỏ dấu** (hoặc `Alt+D`) để không phân biệt dấu tiếng Việt: `ha noi` khớp `Hà Nội`,
+`HÀ NỘI`; `da nang` khớp `Đà Nẵng` (`d` khớp `đ`). Đúng cả chữ dựng sẵn lẫn chữ tổ hợp (NFC / NFD —
+chữ gốc kèm dấu rời, hay gặp trong dữ liệu chép từ macOS hoặc Word). Gõ câu tìm có dấu cũng được:
+`Hà Nội` khi bật bỏ dấu khớp như `ha noi`. Mặc định tắt.
 
 `F3` tìm kết quả kế tiếp, hết file thì quay về đầu; dòng trạng thái ghi chế độ đang dùng, ví dụ
 "(khớp chính xác, phân biệt hoa thường)".
@@ -226,6 +232,7 @@ c16an-json-viewer zip data.json -o D:\gui-di\data.zip
 c16an-json-viewer find data.json KH0001                  # chứa chuỗi
 c16an-json-viewer find data.json '"KH0001"' --limit 100  # khớp chính xác, tối đa 100 kết quả
 c16an-json-viewer find -i data.json 'hà nội'             # không phân biệt hoa thường
+c16an-json-viewer find -i -a data.json 'ha noi'          # và bỏ dấu (khớp "Hà Nội", NFC lẫn NFD)
 
 # In giá trị raw theo JSONPath (dán được đường dẫn copy từ GUI)
 c16an-json-viewer get data.json '$.data[60000006].k'
@@ -277,7 +284,8 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
   checkpoint, mất khoảng 0,6–0,9 s cho 50–70 triệu phần tử. Kết quả được cache nên các lần sau tức thì.
 - **Tìm kiếm** áp dụng trên cả key lẫn value. Không phân biệt hoa thường chỉ gộp các cặp chữ hoa/thường
   cùng độ dài UTF-8 (đủ cho tiếng Việt và mọi chữ Latin thông dụng); vài ký tự hiếm như `ẞ`, `İ`, dấu
-  Kelvin `K` chỉ khớp đúng như gõ. Tìm thường là so khớp byte thô theo
+  Kelvin `K` chỉ khớp đúng như gõ. Bỏ dấu chỉ áp dụng cho chữ tiếng Việt (`ä`, `ç`, `ñ` giữ nguyên) và
+  tối đa hai dấu rời sau mỗi chữ. Tìm thường là so khớp byte thô theo
   dạng đã escape trong file (ví dụ `\"`), không theo chuỗi đã decode. Tìm chính xác (`"…"`) tự escape
   `"` và `\` trong câu tìm, nhưng chuỗi trong file viết bằng mã `\u00e9` thay cho `é` sẽ không khớp.
 - **Key trùng trong object**: mỗi key hiển thị như một dòng riêng; lệnh `get` và JSONPath lấy key

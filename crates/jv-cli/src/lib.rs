@@ -80,7 +80,7 @@ enum Cmd {
         tab: bool,
     },
     /// Liệt kê mọi nút khớp (dòng, đường dẫn, xem trước), mỗi kết quả một dòng TSV.
-    /// Mặc định phân biệt hoa thường như `grep`; `-i` để bỏ.
+    /// Mặc định phân biệt hoa thường và dấu như `grep`; `-i` bỏ hoa thường, `-a` bỏ dấu.
     /// Gõ `'"abc"'` (có ngoặc kép) để chỉ khớp khoá / giá trị đúng bằng `abc`.
     Find {
         /// File JSON.
@@ -93,6 +93,9 @@ enum Cmd {
         /// Không phân biệt hoa thường (`hà nội` khớp cả `HÀ NỘI`).
         #[arg(short, long)]
         ignore_case: bool,
+        /// Bỏ dấu tiếng Việt (`ha noi` khớp `Hà Nội`, NFC lẫn NFD; `d` khớp `đ`).
+        #[arg(short = 'a', long)]
+        ignore_accents: bool,
     },
     /// Nén file thành .zip (Deflate mức 9, giữ tên file): `a.json` → `a.zip`.
     Zip {
@@ -166,7 +169,13 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
             query,
             limit,
             ignore_case,
-        } => cmd_find(&file, Query::parse(&query).ignore_case(ignore_case), limit),
+            ignore_accents,
+        } => {
+            let query = Query::parse(&query)
+                .ignore_case(ignore_case)
+                .ignore_accents(ignore_accents);
+            cmd_find(&file, query, limit)
+        }
         Cmd::Gen {
             out,
             size_mb,

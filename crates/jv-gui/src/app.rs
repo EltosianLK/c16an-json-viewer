@@ -51,6 +51,8 @@ pub struct Search {
     pub query: String,
     /// Phân biệt hoa thường (nút `Aa`; mặc định không phân biệt).
     pub match_case: bool,
+    /// Bỏ dấu tiếng Việt (nút `Bỏ dấu`; mặc định tắt).
+    pub ignore_accents: bool,
     /// (chuỗi, offset) của kết quả gần nhất — F3 tìm tiếp sau offset này.
     last: Option<(String, u64)>,
     /// Job đang chạy kèm chuỗi đang tìm.
@@ -66,13 +68,16 @@ impl Search {
         *self = Search {
             query: std::mem::take(&mut self.query),
             match_case: self.match_case,
+            ignore_accents: self.ignore_accents,
             ..Search::default()
         };
     }
 
-    /// `text` đã phân tích theo tuỳ chọn hoa thường hiện tại.
+    /// `text` đã phân tích theo tuỳ chọn hoa thường / dấu hiện tại.
     pub fn parse(&self, text: &str) -> Query {
-        Query::parse(text).ignore_case(!self.match_case)
+        Query::parse(text)
+            .ignore_case(!self.match_case)
+            .ignore_accents(self.ignore_accents)
     }
 }
 
@@ -80,7 +85,8 @@ impl Search {
 pub fn mode_note(query: &Query) -> String {
     let exact = query.exact.then_some("khớp chính xác");
     let case = (!query.ignore_case).then_some("phân biệt hoa thường");
-    let notes: Vec<&str> = exact.into_iter().chain(case).collect();
+    let accents = query.ignore_accents.then_some("bỏ dấu");
+    let notes: Vec<&str> = exact.into_iter().chain(case).chain(accents).collect();
     if notes.is_empty() {
         String::new()
     } else {
@@ -343,6 +349,7 @@ impl JvApp {
             (keys.find_prev, Command::FindPrev),
             (keys.find_next, Command::FindNext),
             (keys.match_case, Command::ToggleMatchCase),
+            (keys.accents, Command::ToggleAccents),
             (keys.copy, Command::CopyPath),
             (keys.check, Command::Check),
             (keys.save, Command::Save),
@@ -416,6 +423,7 @@ struct Keys {
     find_next: bool,
     find_prev: bool,
     match_case: bool,
+    accents: bool,
     copy: bool,
     check: bool,
     save: bool,
@@ -448,6 +456,7 @@ impl Keys {
             save: shortcut(i, M::COMMAND, Key::S),
             save_as: shortcut(i, M::COMMAND | M::SHIFT, Key::S),
             match_case: shortcut(i, M::ALT, Key::C),
+            accents: shortcut(i, M::ALT, Key::D),
             ..Keys::default()
         };
         if typing {
@@ -480,7 +489,12 @@ fn shortcut(i: &mut egui::InputState, mods: Modifiers, key: Key) -> bool {
         matches!(e, Event::Key { key: k, pressed: true, modifiers, .. }
             if *k == key && modifiers.matches_exact(mods))
     });
-    pressed && i.consume_key(mods, key)
+    let hit = pressed && i.consume_key(mods, key);
+    if hit && mods.alt {
+        // Alt+chữ còn đến kèm `Event::Text` của chữ đó: bỏ đi để không chèn vào ô đang gõ.
+        i.events.retain(|e| !matches!(e, Event::Text(_)));
+    }
+    hit
 }
 
 /// Tên file để hiển thị.

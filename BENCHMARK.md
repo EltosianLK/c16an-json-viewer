@@ -165,3 +165,17 @@ Xoá một phần tử giữa mảng gốc: áp bản vá (chép dữ liệu) + 
 
 Thời gian chỉ tính phần tìm (không gồm lập chỉ mục). Lần đầu có kết quả trong mảng `data` gồm ~1 s
 lập checkpoint (được cache).
+
+## Bỏ dấu (`find -a`, release, page cache nóng, `mixed` 1,00 GiB)
+
+| Câu tìm | Mặc định | `-i` | `-a` | `-i -a` |
+|---|---:|---:|---:|---:|
+| `zzz` (không có) | 0,11 s | 0,11 s | 0,08 s | 0,09 s |
+| `HÀ NỘI` | 0 kết quả, 0,15 s | 10.000, 1,36 s | 0 kết quả, 0,40 s | 10.000, 1,34 s |
+| `ha noi` | 0 kết quả, 0,14 s | 0 kết quả, 0,74 s | 0 kết quả, 0,16 s | 10.000, 1,33 s |
+| `viet nam` | 0 kết quả, 0,14 s | 0 kết quả, 0,59 s | 0 kết quả, 0,62 s | 10.000, 1,63 s |
+| `Đà Nẵng` (không có) | 0,18 s | 0,20 s | 0,84 s | 0,96 s |
+| `aeiou` (toàn nguyên âm, không có) | | | | 1,42 s |
+
+10.000 kết quả là giới hạn mặc định (còn nữa). Câu tìm toàn nguyên âm không neo được bằng `memchr`
+nên quét bằng bảng tra (trước khi có bảng tra: 3,86 s).

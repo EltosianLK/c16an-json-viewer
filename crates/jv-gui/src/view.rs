@@ -138,6 +138,11 @@ impl JvApp {
             .on_hover_text(
                 "Phân biệt hoa thường (Alt+C). Mặc định tắt: \"hà nội\" khớp cả \"HÀ NỘI\", \"Hà Nội\".",
             );
+        ui.toggle_value(&mut self.search.ignore_accents, "Bỏ dấu")
+            .on_hover_text(
+                "Không phân biệt dấu tiếng Việt (Alt+D): \"ha noi\" khớp \"Hà Nội\", \"d\" khớp \"đ\"; \
+                 đúng cả chữ dựng sẵn lẫn tổ hợp (NFC/NFD).",
+            );
         let edit = ui.add_enabled(
             self.doc.is_some(),
             TextEdit::singleline(&mut self.search.query)

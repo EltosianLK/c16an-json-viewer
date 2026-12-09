@@ -825,3 +825,49 @@ fn save_keeps_bom_and_keyboard_shortcuts_work() {
     h.run_until(|a| a.tool.is_none());
     assert_eq!(std::fs::read(&path).unwrap(), b"\xEF\xBB\xBF[2]");
 }
+
+#[test]
+fn alt_d_toggles_accent_insensitive_search() {
+    let s = r#"{"a":"Hà Nội","b":"ha noi","c":"Đà Nẵng"}"#;
+    let mut h = Harness::with_json(s);
+    assert!(!h.app.search.ignore_accents, "mặc định phân biệt dấu");
+    h.app.search.query = "ha noi".into();
+    let paths = |h: &mut Harness| {
+        h.press(Key::F, Modifiers::COMMAND | Modifiers::SHIFT);
+        h.run_until(|a| a.search.results.as_ref().is_some_and(|r| r.job().is_none()));
+        let r = h.app.search.results.as_ref().unwrap();
+        r.hits.iter().map(|x| x.path.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(paths(&mut h), ["$.b"]);
+    h.press(Key::D, Modifiers::ALT);
+    assert!(h.app.search.ignore_accents);
+    assert!(
+        !crate::command::Command::FindPrev.enabled(&h.app),
+        "bảng cũ chạy với tuỳ chọn khác: F3 không đi theo bảng"
+    );
+    assert_eq!(paths(&mut h), ["$.a", "$.b"]);
+    let header = h.app.search.results.as_ref().unwrap().header();
+    assert!(header.contains("bỏ dấu"), "{header}");
+}
+
+#[test]
+fn alt_shortcuts_do_not_type_into_search_box() {
+    let mut h = Harness::with_json(r#"{"a":1}"#);
+    h.app.search.query = "ha noi".into();
+    h.press(Key::F, Modifiers::COMMAND);
+    h.frame(vec![]);
+    for (key, text) in [(Key::D, "d"), (Key::C, "c")] {
+        h.frame(vec![
+            Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::ALT,
+            },
+            Event::Text(text.into()),
+        ]);
+    }
+    assert_eq!(h.app.search.query, "ha noi");
+    assert!(h.app.search.ignore_accents && h.app.search.match_case);
+}
