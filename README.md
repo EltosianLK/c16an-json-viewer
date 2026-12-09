@@ -111,6 +111,18 @@ Thanh menu:
 
 Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm xám.
 
+### Tìm kiếm
+
+| Gõ vào ô tìm kiếm | Tìm thấy | Ví dụ |
+|---|---|---|
+| `KH0001` | mọi chỗ **chứa** chuỗi này (trong key, chuỗi, số…) | `KH0001`, `KH00012`, `"maKH0001x"` |
+| `"KH0001"` (trong ngoặc kép) | chỉ khoá hoặc giá trị **đúng bằng** chuỗi này | `"KH0001"`; không khớp `KH00012` |
+| `"300"` | số, chuỗi hoặc khoá đúng bằng 300 | `300`, `"300"`; không khớp `3000`, `-300` |
+| `"true"`, `"null"` | giá trị `true` / `null` | |
+
+`F3` tìm kết quả kế tiếp, hết file thì quay về đầu; dòng trạng thái ghi "(khớp chính xác)" khi tìm trong
+ngoặc kép.
+
 Giao diện dùng phông **Roboto**, dữ liệu JSON dùng **Roboto Mono**. Cả hai được nhúng sẵn trong
 chương trình (không phụ thuộc phông cài trên máy) và hiển thị đủ dấu tiếng Việt.
 
@@ -244,8 +256,9 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
   dạng `deep` cần ~5 GB RAM index. Mảng chỉ chứa số hoặc chuỗi tốn rất ít.
 - **Lần đầu bung một trang sâu trong mảng lớn** phải duyệt toàn bộ container đó một lần để lập
   checkpoint, mất khoảng 0,6–0,9 s cho 50–70 triệu phần tử. Kết quả được cache nên các lần sau tức thì.
-- **Tìm kiếm là so khớp byte thô, phân biệt hoa thường**, áp dụng trên cả key lẫn value. Tìm theo
-  dạng đã escape trong file, ví dụ `\"` hay `é`, không theo chuỗi đã decode.
+- **Tìm kiếm phân biệt hoa thường**, áp dụng trên cả key lẫn value. Tìm thường là so khớp byte thô theo
+  dạng đã escape trong file (ví dụ `\"`), không theo chuỗi đã decode. Tìm chính xác (`"…"`) tự escape
+  `"` và `\` trong câu tìm, nhưng chuỗi trong file viết bằng mã `\u00e9` thay cho `é` sẽ không khớp.
 - **Key trùng trong object**: mỗi key hiển thị như một dòng riêng; lệnh `get` và JSONPath lấy key
   xuất hiện đầu tiên. Đổi tên khoá hay thêm phần tử không kiểm tra trùng khoá.
 - **Sửa file lớn tốn RAM**: lần sửa đầu tiên chép toàn bộ dữ liệu vào RAM (file 1 GB cần thêm ~1 GB,

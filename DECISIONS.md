@@ -270,3 +270,11 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     dấu rời U+0302, U+0306, U+031B nên tiếng Việt dạng tổ hợp (NFD) hiển thị dấu sai; chuẩn hoá sang
     NFC khi hiển thị là hướng xử lý nếu gặp nhiều (chưa làm, YAGNI). Bản zip phát hành kèm
     `OFL-fonts.txt` theo yêu cầu của giấy phép.
+87. **Tìm chính xác bằng ngoặc kép (`"abc"`)**, theo thói quen của công cụ tìm kiếm, thay cho thêm ô
+    tuỳ chọn: không đổi giao diện, gõ thường vẫn tìm chuỗi con như cũ. Cách làm: dùng lại bộ tìm byte
+    nhanh (`memmem`) để lấy ứng viên, lọc bằng byte hai bên (`"…"` cho chuỗi/khoá, dấu phân cách cho
+    số/literal), rồi mới xác minh bằng cấu trúc (`Navigator::entry_at`: span của khoá hoặc giá trị
+    phải trùng đúng ứng viên) để loại trường hợp như `","` nằm giữa hai chuỗi. Không cần lập chỉ mục
+    thêm; tìm hết 256 MiB không thấy mất 0,04 s, lần đầu xác minh trong mảng 20 triệu phần tử 0,3 s
+    (lập checkpoint, được cache). `find_in_range` / `find_wrapping` dùng chung lõi
+    `find_matching_*` với hàm `accept` (DRY).

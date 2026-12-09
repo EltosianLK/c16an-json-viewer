@@ -150,6 +150,33 @@ fn search_reveals_match_and_f3_finds_next() {
     assert!(h.app.status.error);
 }
 
+#[test]
+fn quoted_search_matches_whole_value_only() {
+    let s = r#"{"a":{"ma":"KH00012"},"b":[{"ma":"KH0001"},{"du_no":3000},{"du_no":300}]}"#;
+    let mut h = Harness::with_json(s);
+    h.app.search.query = "\"KH0001\"".into();
+    h.press(Key::F3, Modifiers::NONE);
+    h.run_until(|a| a.search.job.is_none());
+    assert_eq!(h.selected_path(), "$.b[0].ma", "bỏ qua KH00012");
+    assert!(
+        h.app.status.text.contains("khớp chính xác"),
+        "{}",
+        h.app.status.text
+    );
+    h.app.search.query = "\"300\"".into();
+    h.press(Key::F3, Modifiers::NONE);
+    h.run_until(|a| a.search.job.is_none());
+    assert_eq!(h.selected_path(), "$.b[2].du_no", "bỏ qua 3000");
+    h.app.search.query = "KH0001".into();
+    h.press(Key::F3, Modifiers::NONE);
+    h.run_until(|a| a.search.job.is_none());
+    assert_eq!(
+        h.selected_path(),
+        "$.a.ma",
+        "không ngoặc kép: tìm chuỗi con, quay vòng"
+    );
+}
+
 fn temp_json(content: &[u8]) -> tempfile::NamedTempFile {
     let mut f = tempfile::Builder::new().suffix(".json").tempfile().unwrap();
     f.write_all(content).unwrap();

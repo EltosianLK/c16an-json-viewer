@@ -7,7 +7,7 @@ use std::sync::Arc;
 use eframe::egui::{self, Event, Key, Modifiers};
 use jv_core::location::Diagnostic;
 use jv_core::preview::{group_digits, human_size};
-use jv_core::search::{find_wrapping, DEFAULT_CHUNK};
+use jv_core::search::{Query, DEFAULT_CHUNK};
 use jv_core::{Config, FileSource, JvError, StructuralIndex};
 
 use crate::command::Command;
@@ -148,9 +148,9 @@ impl JvApp {
         };
         let nav = doc.tree().shared_navigator();
         let label = format!("Đang tìm “{query}”");
-        let needle = query.clone().into_bytes();
+        let parsed = Query::parse(&query);
         let job = Job::spawn(label, doc.len(), notify, move |progress, cancel| {
-            let hit = find_wrapping(nav.bytes(), &needle, from, DEFAULT_CHUNK, progress, cancel)?;
+            let hit = parsed.find_wrapping(&nav, from, DEFAULT_CHUNK, progress, cancel)?;
             // Lập checkpoint ở đây để reveal trên luồng UI chỉ còn đọc cache.
             if let Some(offset) = hit {
                 nav.warm_path(offset)?;
@@ -241,16 +241,20 @@ impl JvApp {
 
     fn on_search_done(&mut self, result: Result<Option<u64>, JvError>, query: String) {
         let Some(doc) = self.doc.as_mut() else { return };
+        let mode = match Query::parse(&query) {
+            Query::Exact(_) => " (khớp chính xác)",
+            Query::Contains(_) => "",
+        };
         match result.and_then(|hit| hit.map(|off| doc.reveal(off).map(|_| off)).transpose()) {
             Ok(Some(offset)) => {
                 let msg = format!(
-                    "Tìm thấy “{query}” tại offset {offset} · {}",
+                    "Tìm thấy “{query}”{mode} tại offset {offset} · {}",
                     doc.selected_path()
                 );
                 self.search.last = Some((query, offset));
                 self.set_status(&msg, false);
             }
-            Ok(None) => self.set_status(&format!("Không tìm thấy “{query}”."), true),
+            Ok(None) => self.set_status(&format!("Không tìm thấy “{query}”{mode}."), true),
             Err(JvError::Cancelled) => self.set_status("Đã huỷ tìm kiếm.", false),
             Err(e) => self.set_status(&format!("Lỗi: {e}"), true),
         }

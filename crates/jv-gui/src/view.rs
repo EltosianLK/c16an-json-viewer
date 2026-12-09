@@ -111,13 +111,17 @@ impl JvApp {
         let can_search = Command::FindNext.enabled(self);
         let next = ui
             .add_enabled(can_search, Button::new("Tìm tiếp"))
-            .on_hover_text("F3 — tìm tiếp, hết file thì quay về đầu")
+            .on_hover_text(
+                "F3 — tìm tiếp, hết file thì quay về đầu.\n\
+                 Gõ trong ngoặc kép, ví dụ \"KH00001\", để chỉ tìm khoá hoặc giá trị đúng bằng \
+                 KH00001 (không khớp KH000012).",
+            )
             .clicked();
         let edit = ui.add_enabled(
             self.doc.is_some(),
             TextEdit::singleline(&mut self.search.query)
-                .hint_text("Tìm trong file… (Ctrl+F)")
-                .desired_width(280.0),
+                .hint_text("Tìm trong file… (Ctrl+F) — \"…\" khớp chính xác")
+                .desired_width(320.0),
         );
         if std::mem::take(&mut self.focus_search) {
             edit.request_focus();

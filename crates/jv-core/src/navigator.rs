@@ -148,6 +148,12 @@ impl Navigator {
     /// chứa `offset`. Gọi ở luồng nền trước [`crate::TreeModel::reveal`] để luồng
     /// UI không phải duyệt mảng lớn. Mỗi cấp chỉ duyệt tối đa một trang.
     pub fn warm_path(&self, offset: u64) -> Result<()> {
+        self.entry_at(offset).map(|_| ())
+    }
+
+    /// Nút sâu nhất chứa `offset`: offset trong key → nút của cặp key-value đó; ngoài giá trị
+    /// gốc → gốc. Lập (và cache) checkpoint trên đường đi như [`Navigator::warm_path`].
+    pub fn entry_at(&self, offset: u64) -> Result<ChildEntry> {
         let mut entry = self.root_entry();
         while let Some(c) = self.container_of(&entry).copied() {
             if offset <= c.start || offset >= c.end {
@@ -166,7 +172,7 @@ impl Navigator {
                 _ => break,
             }
         }
-        Ok(())
+        Ok(entry)
     }
 
     fn build_checkpoints(&self, c: &Container) -> Result<Vec<u64>> {
