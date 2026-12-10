@@ -14,6 +14,7 @@ mod document;
 mod edit;
 mod job;
 mod results;
+mod stats_view;
 mod table_view;
 mod theme;
 mod tools;

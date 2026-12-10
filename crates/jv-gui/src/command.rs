@@ -40,6 +40,8 @@ pub enum Command {
     ToggleTable,
     /// Xuất bảng đang xem ra CSV.
     ExportCsv,
+    /// Thống kê các trường của mảng (bảng đang xem hoặc nút đang chọn).
+    Stats,
     /// Copy JSONPath của nút đang chọn.
     CopyPath,
     /// Copy giá trị raw của nút đang chọn.
@@ -87,6 +89,7 @@ impl Command {
             Command::ExportCsv => {
                 app.tool.is_none() && app.table.as_ref().is_some_and(|t| t.table.is_some())
             }
+            Command::Stats => app.stats_target().is_some(),
             Command::Find | Command::CopyPath | Command::CopyValue | Command::CollapseAll => {
                 app.doc.is_some()
             }
@@ -153,6 +156,10 @@ impl JvApp {
                 self.toggle_table(move || repaint.request_repaint());
             }
             Command::ExportCsv => self.export_csv(ctx),
+            Command::Stats => {
+                let repaint = ctx.clone();
+                self.start_stats(move || repaint.request_repaint());
+            }
             Command::CopyPath => self.copy_path(ctx),
             Command::CopyValue => self.copy_value(ctx),
             Command::Check => {

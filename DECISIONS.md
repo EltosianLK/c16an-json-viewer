@@ -335,3 +335,13 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     dòng. Khi đang xem bảng, phím điều hướng đi theo dòng của bảng và chọn luôn phần tử trên cây.
     Bảng bị đóng ở mọi chỗ thay tài liệu (`forget_offsets`, cùng chỗ xoá kết quả tìm). Đã thử bỏ băm
     tên cột cho phần tử không phải object: không nhanh hơn đo được, bỏ (KISS).
+93. **Thống kê trường (GUI "Thống kê", CLI `stats`).** Khác bảng (chỉ lấy mẫu 1.000 phần tử), thống
+    kê **quét toàn bộ** mảng, vì mục đích là phát hiện bất thường (thiếu trường, `null`, kiểu lẫn)
+    — mẫu đầu file thường "sạch". Dùng lại `table::flatten` nên tên trường khớp cột bảng/CSV. Giá trị
+    phổ biến đếm bằng **Misra–Gries** với 256 bộ đếm mỗi trường: RAM cố định theo số trường dù
+    mảng hàng chục triệu phần tử; ≤ 256 giá trị khác nhau thì đếm chính xác, nhiều hơn thì hiện
+    `> 256` và số đếm là cận dưới (`≈`) — không dùng HyperLogLog để ước lượng số giá trị khác vì
+    con số gần đúng ít giá trị cho người dùng (YAGNI). Chuỗi dài hơn 60 ký tự bị cắt trước khi đếm.
+    Khoá trùng trong một phần tử chỉ đếm lần đầu (như bảng). "Có" chỉ tính phần tử có trường;
+    `null` vẫn là "có". Kết quả ở panel dưới (cùng chỗ "Tìm tất cả") để xem song song với cây/bảng;
+    khi đang xem bảng thì thống kê mảng của bảng, không phải dòng đang chọn. Đóng ở `forget_offsets`.

@@ -15,6 +15,7 @@ use crate::document::Document;
 use crate::edit::{EditJob, Editor};
 use crate::job::Job;
 use crate::results::Results;
+use crate::stats_view::StatsView;
 use crate::table_view::TableView;
 use crate::tools::{ErrorReport, ToolJob};
 
@@ -115,6 +116,8 @@ pub struct JvApp {
     pub search: Search,
     /// Bảng đang xem (Ctrl+T) thay cho cây.
     pub table: Option<TableView>,
+    /// Kết quả "Thống kê trường" (panel dưới).
+    pub stats: Option<StatsView>,
     pub status: Status,
     /// Yêu cầu focus ô tìm kiếm ở frame kế tiếp (Ctrl+F).
     pub focus_search: bool,
@@ -143,6 +146,7 @@ impl JvApp {
             last_opened: String::new(),
             search: Search::default(),
             table: None,
+            stats: None,
             status: Status {
                 text: "Mở file JSON (Ctrl+O) hoặc kéo-thả vào cửa sổ.".into(),
                 error: false,
@@ -214,6 +218,7 @@ impl JvApp {
         }
         self.poll_find_all();
         self.poll_table();
+        self.poll_stats();
         self.poll_edit_job();
         if let Some(result) = self.tool.as_mut().and_then(|t| t.job.poll()) {
             if let Some(t) = self.tool.take() {
@@ -233,7 +238,11 @@ impl JvApp {
         if table {
             self.table = None;
         }
-        if loading | search | edit | all | table | self.tool.take().is_some() {
+        let stats = self.stats.as_ref().is_some_and(|s| s.job.is_some());
+        if stats {
+            self.stats = None;
+        }
+        if loading | search | edit | all | table | stats | self.tool.take().is_some() {
             self.set_status("Đã huỷ.", false);
         }
     }
@@ -281,10 +290,12 @@ impl JvApp {
         self.forget_offsets();
     }
 
-    /// Bỏ mọi thứ gắn với offset của dữ liệu cũ (kết quả tìm, bảng). Gọi ở mọi chỗ thay tài liệu.
+    /// Bỏ mọi thứ gắn với offset của dữ liệu cũ (kết quả tìm, bảng, thống kê). Gọi ở mọi chỗ thay
+    /// tài liệu.
     pub fn forget_offsets(&mut self) {
         self.search.invalidate();
         self.table = None;
+        self.stats = None;
     }
 
     fn on_search_done(&mut self, result: Result<Option<u64>, JvError>, query: String) {

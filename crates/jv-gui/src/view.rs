@@ -52,8 +52,9 @@ impl JvApp {
             .results
             .as_ref()
             .is_some_and(|r| r.job().is_some());
+        let stats = self.stats.as_ref().is_some_and(|s| s.job.is_some());
         let busy = self.loading.is_some() || self.search.job.is_some() || self.tool.is_some();
-        if busy || finding || self.edit_job.is_some() {
+        if busy || finding || stats || self.edit_job.is_some() {
             Panel::top("progress").show(ui, |ui| self.progress(ui));
         }
         Panel::bottom("status").show(ui, |ui| self.status_bar(ui, &pal));
@@ -63,6 +64,13 @@ impl JvApp {
                 .default_size(220.0)
                 .min_size(80.0)
                 .show(ui, |ui| self.results_panel(ui, &pal));
+        }
+        if self.stats.is_some() {
+            Panel::bottom("stats")
+                .resizable(true)
+                .default_size(240.0)
+                .min_size(80.0)
+                .show(ui, |ui| self.stats_panel(ui, &pal));
         }
         if self.doc.is_some() {
             Panel::right("detail")
@@ -180,6 +188,9 @@ impl JvApp {
         if let Some(edit) = &self.edit_job {
             cancel |= progress_row(ui, &edit.job);
         }
+        if let Some(job) = self.stats.as_ref().and_then(|s| s.job.as_ref()) {
+            cancel |= progress_row(ui, job);
+        }
         if cancel {
             self.cancel_jobs();
         }
@@ -269,7 +280,7 @@ impl JvApp {
         ui.label(RichText::new(info).color(pal.muted));
         ui.add_space(4.0);
         let is_array = matches!(row.kind, RowKind::Value(ValueKind::Array));
-        let (copy_path, copy_value, table) = ui
+        let (copy_path, copy_value, table, stats) = ui
             .horizontal(|ui| {
                 let path = ui
                     .button("Copy đường dẫn")
@@ -284,7 +295,12 @@ impl JvApp {
                         .button("Xem dạng bảng")
                         .on_hover_text("Ctrl+T — mỗi phần tử một dòng, xuất được CSV")
                         .clicked();
-                (path, value, table)
+                let stats = is_array
+                    && ui
+                        .button("Thống kê")
+                        .on_hover_text("Đếm có / thiếu / kiểu / giá trị phổ biến của từng trường")
+                        .clicked();
+                (path, value, table, stats)
             })
             .inner;
         let edit_cmd = self.edit_buttons(ui);
@@ -313,6 +329,9 @@ impl JvApp {
         }
         if table {
             self.run(Command::ToggleTable, &ctx);
+        }
+        if stats {
+            self.run(Command::Stats, &ctx);
         }
         if let Some(cmd) = edit_cmd {
             self.run(cmd, &ctx);

@@ -111,7 +111,8 @@ Thanh menu:
   vào cuối…, Xoá, Tìm…, Tìm tiếp, Tìm tất cả, Phân biệt hoa thường, Bỏ dấu, Copy đường dẫn, Copy giá trị.
 - **Xem**: Xem dạng bảng / Về dạng cây (`Ctrl+T`), Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
 - **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
-  (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Xuất bảng ra CSV…, Nén thành file .zip.
+  (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Xuất bảng ra CSV…, Thống kê trường của
+  mảng, Nén thành file .zip.
 - **Trợ giúp**: bảng phím tắt, mời tác giả ly cafe (mở trang MoMo).
 
 Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm xám.
@@ -167,6 +168,20 @@ dòng, bảng thay chỗ cây.
   thiếu thành ô trống, số ghi nguyên văn. Excel chỉ mở được 1.048.575 dòng dữ liệu đầu; file vẫn ghi đủ.
   Lưu ý Excel tự đổi chuỗi toàn chữ số (`00123` → `123`) khi mở trực tiếp: muốn giữ số 0 đầu, dùng
   **Data → From Text/CSV** và đặt cột đó là Text.
+
+### Thống kê trường
+
+Chọn một mảng rồi bấm **Thống kê** (panel chi tiết, đầu bảng, hoặc **Công cụ → Thống kê trường của
+mảng**): quét **toàn bộ** mảng ở luồng nền (có tiến độ, huỷ được), kết quả hiện ở panel dưới — mỗi
+trường (cột làm phẳng như bảng) một dòng:
+- **Có / Thiếu / Null**: số phần tử có trường, thiếu trường, giá trị `null`.
+- **Kiểu**: tỉ lệ các kiểu giá trị; trường lẫn nhiều kiểu (vd. số lẫn chuỗi) được tô màu.
+- **Nhỏ nhất / Lớn nhất** của số, **Độ dài** (ký tự) nhỏ nhất–lớn nhất của chuỗi.
+- **Số giá trị khác** và 5 giá trị **phổ biến** nhất kèm số lần. Mỗi trường giữ tối đa 256 bộ đếm
+  (RAM có giới hạn với mảng bao nhiêu phần tử cũng được): trường có hơn 256 giá trị khác nhau hiện
+  `> 256`, số đếm phổ biến là cận dưới (`≈`).
+
+**Copy bảng** copy dạng TSV, dán thẳng vào Excel.
 
 ### Kiểm tra cấu trúc, thu gọn và định dạng đẹp
 
@@ -255,6 +270,9 @@ c16an-json-viewer find -i -a data.json 'ha noi'          # và bỏ dấu (khớ
 c16an-json-viewer csv data.json '$.items'
 c16an-json-viewer csv data.json '$' -o D:\gui-di\bang.csv     # mảng ở gốc
 
+# Thống kê trường của một mảng: bảng TSV ra stdout, tổng kết ra stderr
+c16an-json-viewer stats data.json '$.items' > thong_ke.tsv
+
 # In giá trị raw theo JSONPath (dán được đường dẫn copy từ GUI)
 c16an-json-viewer get data.json '$.data[60000006].k'
 c16an-json-viewer get data.json "\$.meta['ghi_chú']"
@@ -289,6 +307,7 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 | Nén `.zip` 1 GiB (Deflate 9, 4 nhân) | 5,3 s, còn 13,4% |
 | Áp dụng một lần sửa / lưu, file 1 GiB | ~2,6 s / ~0,5 s |
 | Xuất CSV mảng 2 triệu object (251 MiB) / 71,5 triệu phần tử (924 MiB) | 3,0 s / 12,6–13,8 s |
+| Thống kê trường cùng hai mảng trên | 2,9 s / 11,8 s |
 
 ## Giới hạn đã biết
 

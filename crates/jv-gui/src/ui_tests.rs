@@ -945,3 +945,39 @@ fn arrow_keys_move_through_table_rows() {
     let after_page = h.app.table.as_ref().unwrap().selected.unwrap();
     assert!(after_page > 1, "PageDown nhảy cả trang: {after_page}");
 }
+
+#[test]
+fn stats_profile_selected_array_or_open_table() {
+    let s = r#"{"x":1,"a":[{"id":1,"t":"p"},{"id":"2"},{"id":null,"t":"p"}]}"#;
+    let mut h = Harness::with_json(s);
+    assert!(
+        !crate::command::Command::Stats.enabled(&h.app),
+        "gốc là object"
+    );
+    h.app.doc.as_mut().unwrap().reveal(10).unwrap();
+    assert_eq!(h.selected_path(), "$.a");
+    h.app.start_stats(|| {});
+    h.run_until(|a| a.stats.as_ref().is_some_and(|s| s.job.is_none()));
+    h.frame(vec![]);
+    let profile = h.app.stats.as_ref().unwrap().profile().unwrap();
+    assert_eq!(profile.rows, 3);
+    let id = &profile.fields[0];
+    assert_eq!((id.name.as_str(), id.nulls()), ("id", 1));
+    assert!(id.mixed_kinds());
+    assert_eq!(profile.fields[1].missing(3), 1);
+    assert!(
+        h.app.status.text.contains("3 phần tử × 2 trường"),
+        "{}",
+        h.app.status.text
+    );
+
+    // Đang xem bảng và đã chọn một dòng: vẫn thống kê cả mảng của bảng.
+    h.press(Key::T, Modifiers::COMMAND);
+    h.run_until(|a| a.table.as_ref().is_some_and(|t| t.table.is_some()));
+    h.press(Key::ArrowDown, Modifiers::NONE);
+    assert_eq!(h.selected_path(), "$.a[0]");
+    let (_, path) = h.app.stats_target().unwrap();
+    assert_eq!(path, "$.a");
+    h.app.forget_offsets();
+    assert!(h.app.stats.is_none());
+}

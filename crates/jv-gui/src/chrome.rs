@@ -137,6 +137,7 @@ impl JvApp {
             }
         });
         self.item(ui, Command::ExportCsv, "Xuất bảng ra CSV…", "", picked);
+        self.item(ui, Command::Stats, "Thống kê trường của mảng", "", picked);
         ui.separator();
         self.item(ui, Command::Zip, "Nén thành file .zip", "", picked);
     }

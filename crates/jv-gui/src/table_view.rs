@@ -36,6 +36,8 @@ type Rows = Vec<(ChildEntry, Vec<Cell>)>;
 pub struct TableView {
     /// JSONPath của mảng.
     pub path: String,
+    /// Mảng đang xem.
+    pub array: ChildEntry,
     /// Đang dựng ở luồng nền.
     pub job: Option<Job<Table>>,
     /// Bảng đã dựng.
@@ -79,6 +81,7 @@ impl JvApp {
         });
         self.table = Some(TableView {
             path,
+            array: entry,
             job: Some(job),
             table: None,
             widths: Vec::new(),
@@ -157,6 +160,7 @@ impl JvApp {
         let mut picked = None;
         let mut close = false;
         let mut export = false;
+        let mut stats = false;
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("Bảng {}", view.path)).strong());
             if let Some(t) = &view.table {
@@ -169,6 +173,10 @@ impl JvApp {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 close = ui.button("Về cây").on_hover_text("Ctrl+T").clicked();
+                stats = ui
+                    .button("Thống kê")
+                    .on_hover_text("Đếm có / thiếu / kiểu / giá trị phổ biến của từng cột")
+                    .clicked();
                 export = ui
                     .add_enabled(view.table.is_some(), Button::new("Xuất CSV…"))
                     .on_hover_text("UTF-8 có BOM, mở thẳng bằng Excel")
@@ -196,6 +204,8 @@ impl JvApp {
             self.table = None;
         } else if export {
             self.export_csv(&ui.ctx().clone());
+        } else if stats {
+            self.run(crate::command::Command::Stats, &ui.ctx().clone());
         } else if let Some(entry) = picked {
             self.pick_row(entry);
         }

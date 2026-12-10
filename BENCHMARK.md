@@ -190,3 +190,14 @@ nên quét bằng bảng tra (trước khi có bảng tra: 3,86 s).
 Thời gian gồm cả lập chỉ mục (~0,4 s / ~2 s). Theo callgrind, thời gian trải đều cho duyệt phần tử
 (`ChildIter`), làm phẳng, kiểm tra UTF-8, băm tên cột và ghi đệm; không có điểm nghẽn đơn lẻ. GUI: mở
 bảng `$.data` (lấy mẫu + lập checkpoint ở luồng nền) ~1 s; `End` tới dòng 71.559.562 tức thì.
+
+## Thống kê trường (`stats`, release, page cache nóng)
+
+| File | Mảng | Phần tử × trường | Thời gian |
+|---|---|---:|---:|
+| object 251 MiB (như trên) | `$.items` | 2.000.000 × 7 | 2,9 s |
+| `mixed` 1,00 GiB | `$.data` | 71.559.563 × 1 (`(giá trị)`) | 11,8 s |
+
+Gồm cả lập chỉ mục. Ngang xuất CSV: chi phí chính vẫn là duyệt phần tử và làm phẳng; đếm giá trị
+phổ biến (băm chuỗi ≤ 60 ký tự, 256 bộ đếm mỗi trường) không thành điểm nghẽn. RAM thêm cố định
+theo số trường, không theo số phần tử.
