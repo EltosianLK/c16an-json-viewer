@@ -1,5 +1,5 @@
 //! Lệnh dòng lệnh: lập chỉ mục, lấy giá trị theo đường dẫn, kiểm tra cấu trúc,
-//! thu gọn / định dạng đẹp, tìm tất cả, xuất CSV, nén zip, sinh dữ liệu test.
+//! thu gọn / định dạng đẹp, tìm tất cả, xuất CSV, thống kê trường, nén zip, sinh dữ liệu test.
 //!
 //! Dùng chung cho binary `jv-cli` và chế độ dòng lệnh của `c16an-json-viewer`.
 
@@ -20,6 +20,7 @@ use clap::{Parser, Subcommand};
 use jv_core::format::Style;
 use jv_core::preview::{group_digits as group, human_size as human};
 use jv_core::search::{Hit, Query, FIND_ALL_LIMIT};
+use jv_core::stats;
 use jv_core::table::{self, Table};
 use jv_core::{path, Config, FileSource, Navigator, StructuralIndex};
 
@@ -110,6 +111,15 @@ enum Cmd {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
+    /// Thống kê từng trường của một mảng (có mặt, thiếu, null, kiểu, min/max, giá trị phổ biến),
+    /// in TSV ra stdout (dán thẳng vào Excel). Quét toàn bộ mảng.
+    Stats {
+        /// File JSON.
+        file: PathBuf,
+        /// Đường dẫn tới mảng (mặc định `$`: gốc).
+        #[arg(default_value = "$")]
+        path: String,
+    },
     /// Nén file thành .zip (Deflate mức 9, giữ tên file): `a.json` → `a.zip`.
     Zip {
         /// File cần nén.
@@ -137,7 +147,7 @@ enum Cmd {
 /// Tham số đầu tiên là lệnh CLI (hoặc cờ trợ giúp/phiên bản) chứ không phải đường dẫn file.
 /// Dùng để `c16an-json-viewer` chọn chế độ: có lệnh → CLI, còn lại → giao diện.
 pub fn is_cli_invocation(first_arg: &OsStr) -> bool {
-    const ARGS: [&str; 14] = [
+    const ARGS: [&str; 15] = [
         "index",
         "get",
         "check",
@@ -146,6 +156,7 @@ pub fn is_cli_invocation(first_arg: &OsStr) -> bool {
         "zip",
         "find",
         "csv",
+        "stats",
         "gen",
         "help",
         "-h",
@@ -191,6 +202,7 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
             cmd_find(&file, query, limit)
         }
         Cmd::Csv { file, path, out } => cmd_csv(&file, &path, out.as_deref()),
+        Cmd::Stats { file, path } => cmd_stats(&file, &path),
         Cmd::Gen {
             out,
             size_mb,
@@ -307,6 +319,27 @@ fn cmd_csv(file: &Path, path: &str, out: Option<&Path>) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn cmd_stats(file: &Path, path: &str) -> anyhow::Result<()> {
+    let segments = path::parse_path(path)?;
+    let (src, idx, _) = open_and_index(file)?;
+    let nav = Navigator::new(Arc::new(src), Arc::new(idx), Config::default().page);
+    let entry = path::resolve(&nav, &segments)?;
+    let cancel = AtomicBool::new(false);
+    let (profile, secs) = with_progress("Đang thống kê", entry.value.len(), |p| {
+        stats::profile(&nav, &entry, p, &cancel)
+    });
+    let profile = profile?;
+    std::io::stdout()
+        .lock()
+        .write_all(profile.to_tsv().as_bytes())?;
+    eprintln!(
+        "{} phần tử · {} trường · {secs:.2} s",
+        group(profile.rows),
+        profile.fields.len()
+    );
+    Ok(())
+}
+
 fn cmd_find(file: &Path, query: Query, limit: usize) -> anyhow::Result<()> {
     let (src, idx, _) = open_and_index(file)?;
     let len = src.len();
@@ -366,7 +399,8 @@ mod tests {
     #[test]
     fn cli_invocation_is_detected_only_for_commands() {
         for a in [
-            "index", "get", "check", "compact", "pretty", "find", "csv", "gen", "--help", "-V",
+            "index", "get", "check", "compact", "pretty", "find", "csv", "stats", "gen", "--help",
+            "-V",
         ] {
             assert!(is_cli_invocation(OsStr::new(a)), "{a}");
         }

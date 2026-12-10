@@ -57,13 +57,7 @@ pub struct Cell {
 impl Table {
     /// Bảng cho mảng `entry`; suy ra cột từ [`SAMPLE_ROWS`] phần tử đầu.
     pub fn new(nav: &Navigator, entry: &ChildEntry) -> Result<Self> {
-        let array = nav
-            .container_of(entry)
-            .filter(|c| c.kind == ContainerKind::Array)
-            .copied()
-            .ok_or(JvError::NotArray {
-                kind: kind_name(entry.kind),
-            })?;
+        let array = array_of(nav, entry)?;
         let mut table = Self {
             array,
             columns: Vec::new(),
@@ -253,7 +247,7 @@ impl Cell {
 }
 
 /// Số dòng giữa hai lần kiểm tra huỷ / báo tiến độ khi ghi CSV.
-const CHECK_EVERY: u64 = 4096;
+pub(crate) const CHECK_EVERY: u64 = 4096;
 
 /// Nội dung đầy đủ của một ô CSV: chuỗi đã decode, `null` → rỗng, còn lại nguyên văn.
 fn full_text<'a>(bytes: &'a [u8], value: &ChildEntry) -> Cow<'a, str> {
@@ -264,7 +258,7 @@ fn full_text<'a>(bytes: &'a [u8], value: &ChildEntry) -> Cow<'a, str> {
     }
 }
 
-fn span_bytes(bytes: &[u8], span: Span) -> &[u8] {
+pub(crate) fn span_bytes(bytes: &[u8], span: Span) -> &[u8] {
     &bytes[span.start as usize..span.end as usize]
 }
 
@@ -290,7 +284,7 @@ fn write_record<'a>(
 
 /// Gọi `visit(tên cột, giá trị)` cho từng ô của phần tử `element` theo thứ tự trong file.
 /// Object (khác rỗng) được làm phẳng tới [`MAX_DEPTH`] cấp bằng ngăn xếp, không đệ quy.
-fn flatten(
+pub(crate) fn flatten(
     nav: &Navigator,
     element: &ChildEntry,
     visit: &mut dyn FnMut(&str, &ChildEntry) -> Result<()>,
@@ -332,7 +326,7 @@ fn object_of<'a>(nav: &'a Navigator, entry: &ChildEntry) -> Option<&'a Container
 }
 
 /// Nội dung khoá / chuỗi JSON (span gồm `"`), chỉ cấp phát khi có escape.
-fn unquote(bytes: &[u8], key: Span) -> Cow<'_, str> {
+pub(crate) fn unquote(bytes: &[u8], key: Span) -> Cow<'_, str> {
     let raw = span_bytes(bytes, key);
     let inner = raw.get(1..raw.len().saturating_sub(1)).unwrap_or_default();
     match std::str::from_utf8(inner) {
@@ -341,8 +335,18 @@ fn unquote(bytes: &[u8], key: Span) -> Cow<'_, str> {
     }
 }
 
+/// Container của mảng `entry`; không phải mảng → [`JvError::NotArray`].
+pub(crate) fn array_of(nav: &Navigator, entry: &ChildEntry) -> Result<Container> {
+    nav.container_of(entry)
+        .filter(|c| c.kind == ContainerKind::Array)
+        .copied()
+        .ok_or(JvError::NotArray {
+            kind: kind_name(entry.kind),
+        })
+}
+
 /// Tên loại giá trị cho thông báo lỗi.
-fn kind_name(kind: ValueKind) -> &'static str {
+pub(crate) fn kind_name(kind: ValueKind) -> &'static str {
     match kind {
         ValueKind::Object => "object",
         ValueKind::Array => "mảng",
