@@ -8,12 +8,15 @@ Chi co MOT file chay: c16an-json-viewer.exe (giao dien + dong lenh).
    - Nhap dup c16an-json-viewer.exe -> bam "Mo file..." (Ctrl+O)
      hoac keo-tha file .json vao cua so.
    - Hoac keo file .json tha len bieu tuong c16an-json-viewer.exe.
+   - Chon mot mang (array) roi bam Ctrl+T de xem dang bang, xuat CSV mo bang Excel.
    (Khi nhap dup co the thay mot cua so den chop rat nhanh roi tat - binh thuong.)
 
 2. Dong lenh (PowerShell / cmd, dung trong thu muc nay):
    .\c16an-json-viewer.exe index "D:\du lieu\file.json"
    .\c16an-json-viewer.exe get   "D:\du lieu\file.json" "$.data[0]"
    .\c16an-json-viewer.exe get   "D:\du lieu\file.json" "$.data" > ket_qua.json
+   .\c16an-json-viewer.exe find  "D:\du lieu\file.json" "ha noi" -i -a   (khong phan biet hoa thuong, bo dau)
+   .\c16an-json-viewer.exe csv   "D:\du lieu\file.json" "$.items" -o bang.csv
    .\c16an-json-viewer.exe gen   test12g.json --size-mb 12288 --shape mixed
    .\c16an-json-viewer.exe --help
 
