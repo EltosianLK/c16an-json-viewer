@@ -190,7 +190,10 @@ fn source_keys() -> (BTreeSet<String>, Vec<String>) {
             if skip.contains(&name) {
                 continue;
             }
-            let src = std::fs::read_to_string(&file).unwrap_or_default();
+            // Git trên Windows có thể checkout với CRLF: chuẩn hoá để nhận ra `mod tests {`.
+            let src = std::fs::read_to_string(&file)
+                .unwrap_or_default()
+                .replace("\r\n", "\n");
             for (text, marked) in literals(&src) {
                 let viet = text.chars().any(|c| !c.is_ascii() && c.is_alphabetic());
                 if viet && !marked && dir == "jv-gui/src" {
