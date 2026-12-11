@@ -11,10 +11,13 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::error::{JvError, Result};
+use crate::i18n::t;
 use crate::navigator::{ChildEntry, Navigator};
 use crate::preview::group_digits;
 use crate::scan::ValueKind;
-use crate::table::{array_of, flatten, kind_name, span_bytes, unquote, CHECK_EVERY, MAX_COLUMNS};
+use crate::table::{
+    array_of, column_label, flatten, kind_name, span_bytes, unquote, CHECK_EVERY, MAX_COLUMNS,
+};
 
 /// Số bộ đếm giá trị phổ biến mỗi trường.
 pub const TRACKED: usize = 256;
@@ -192,7 +195,12 @@ impl FieldStats {
             .iter()
             .zip(self.kinds)
             .filter(|&(_, n)| n > 0)
-            .map(|(&k, n)| (n, format!("{} {}", kind_name(k), percent(n as f64 / total))))
+            .map(|(&k, n)| {
+                (
+                    n,
+                    format!("{} {}", t(kind_name(k)), percent(n as f64 / total)),
+                )
+            })
             .collect();
         parts.sort_by_key(|p| std::cmp::Reverse(p.0));
         parts
@@ -232,7 +240,7 @@ impl FieldStats {
             .collect::<Vec<_>>()
             .join(", ");
         [
-            self.name.clone(),
+            column_label(&self.name).to_string(),
             group_digits(self.present),
             group_digits(self.missing(rows)),
             group_digits(self.nulls()),

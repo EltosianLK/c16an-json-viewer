@@ -10,6 +10,8 @@ Chi co MOT file chay: c16an-json-viewer.exe (giao dien + dong lenh).
    - Hoac keo file .json tha len bieu tuong c16an-json-viewer.exe.
    - Chon mot mang (array) roi bam Ctrl+T de xem dang bang, xuat CSV mo bang Excel.
    - Nut "Thong ke": dem co/thieu/null, kieu, gia tri pho bien cua tung truong.
+   - Doi ngon ngu giao dien: menu Xem -> Ngon ngu / Language
+     (Tieng Viet, English, Korean, Chinese). Dong lenh luon in tieng Viet.
    (Khi nhap dup co the thay mot cua so den chop rat nhanh roi tat - binh thuong.)
 
 2. Dong lenh (PowerShell / cmd, dung trong thu muc nay):

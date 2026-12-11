@@ -74,9 +74,11 @@ impl Diagnostic {
 
     /// "dòng L, cột C (offset O)".
     pub fn position(&self) -> String {
-        format!(
-            "dòng {}, cột {} (offset {})",
-            self.location.line, self.location.column, self.offset
+        crate::tr!(
+            "dòng {0}, cột {1} (offset {2})",
+            self.location.line,
+            self.location.column,
+            self.offset
         )
     }
 }

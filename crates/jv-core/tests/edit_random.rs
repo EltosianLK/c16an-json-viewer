@@ -73,8 +73,8 @@ fn random_patch(bytes: &[u8], rng: &mut Rng) -> Option<Patch> {
 
 #[test]
 fn random_edits_stay_valid_and_fully_undo() {
-    let original = br#"{"khach_hang": [{"ma": "KH1", "du_no": 1200.5, "tags": []},
-        {"ma": "KH2", "du_no": 0, "tags": ["a", "b"]}], "meta": {}, "n": null}"#
+    let original = br#"{"ban_ghi": [{"ma": "KH1", "so_du": 1200.5, "tags": []},
+        {"ma": "KH2", "so_du": 0, "tags": ["a", "b"]}], "meta": {}, "n": null}"#
         .to_vec();
     for seed in 1..=40u64 {
         let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));

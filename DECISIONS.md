@@ -221,7 +221,7 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     lại khoá theo bảng chữ cái (hiển thị sai so với file) và đổi cách viết số. Kết quả giới hạn 4 lần
     kích thước giá trị gốc; vượt (lồng quá sâu) thì hiện raw.
 76. **Nén `.zip` Deflate mức 9, không dùng định dạng nén mạnh hơn (LZMA, Zstandard)**: "tối ưu dung
-    lượng" nhưng file phải mở được ngay bằng Windows Explorer ở máy người nhận (TCTD, đồng nghiệp)
+    lượng" nhưng file phải mở được ngay bằng Windows Explorer ở máy người nhận (đối tác, đồng nghiệp)
     mà không cài thêm phần mềm; Explorer chỉ đọc chắc chắn Deflate.
 77. **Nén song song kiểu `pigz`, tự viết vùng chứa ZIP (không dùng crate `zip` để ghi)**: Deflate một
     luồng chỉ ~40 MiB/s (1 GiB mất ~25 s). Cắt khối 1 MiB, mỗi khối dùng 32 KiB cuối khối trước làm
@@ -345,3 +345,28 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     Khoá trùng trong một phần tử chỉ đếm lần đầu (như bảng). "Có" chỉ tính phần tử có trường;
     `null` vẫn là "có". Kết quả ở panel dưới (cùng chỗ "Tìm tất cả") để xem song song với cây/bảng;
     khi đang xem bảng thì thống kê mảng của bảng, không phải dòng đang chọn. Đóng ở `forget_offsets`.
+94. **Đa ngôn ngữ giao diện (Tiếng Việt, English, 한국어, 中文), kiểu gettext, không thêm crate.**
+    Khoá dịch chính là chuỗi tiếng Việt trong mã: `t("…")` tra bảng, không có thì trả lại khoá;
+    `tr!("… {0} …", a)` điền ô đánh số (định dạng `{:.2}` thì `format!` trước); `k("…")` đánh dấu
+    khoá trong mảng `const`, dịch lúc dùng. Bảng dịch `i18n/catalog.rs` là `&[[&str; 4]]`, đặt
+    trong jv-core để lỗi (`JvError`), cảnh báo bảng, thống kê cũng dịch được — `thiserror` bị bỏ,
+    `Display` viết tay, lý do `&'static str` là khoá tiếng Việt dịch lúc hiển thị. Không dùng
+    fluent/gettext thật: thêm phụ thuộc, file ngoài và bước build cho ~280 chuỗi (KISS).
+    - **Ngôn ngữ là thread-local**, mặc định tiếng Việt; `Job::spawn` chuyển ngôn ngữ của luồng UI
+      sang luồng nền nên thông báo job (CSV, nén…) cùng ngôn ngữ. Không dùng biến toàn cục để test
+      chạy song song không giẫm nhau. **CLI giữ tiếng Việt** (không bao giờ đặt ngôn ngữ) theo yêu
+      cầu; tên cột nội bộ `(giá trị)` không đổi, chỉ nhãn hiển thị/tiêu đề CSV qua `column_label()`.
+    - **Test quét mã nguồn** jv-core/jv-gui: mọi chuỗi có chữ không phải ASCII, hoặc nằm trong
+      `t(`/`tr!(`/`k(`, phải có trong bảng; chuỗi tiếng Việt ở GUI chưa bọc `t()` là lỗi; mục thừa
+      trong bảng là lỗi; ô `{n}` phải khớp giữa các cột; cột ko phải có Hangul, zh phải có chữ Hán.
+      Nhờ vậy thêm chuỗi mới mà quên dịch thì `cargo test` đỏ ngay (Fail Fast).
+    - **Phông CJK nhúng bản rút gọn**: Noto Sans CJK SC cắt còn 635 ký tự dùng trong bản dịch
+      (`tools/subset_cjk.py`, fonttools), 165 KiB thay vì ~16 MiB; đặt sau Roboto làm phông dự phòng.
+      Đổi lại chữ Hán/Hàn *trong dữ liệu JSON* có thể hiện ô vuông — chấp nhận, vì app hướng tới dữ
+      liệu tiếng Việt. Test kiểm mọi ký tự của mọi bản dịch có glyph trong Roboto hoặc bản rút gọn.
+    - Lựa chọn lưu ở `settings.txt` (`lang=xx`) trong `%APPDATA%\c16an-json-viewer\` hoặc
+      `~/.config/c16an-json-viewer/`; lỗi ghi chỉ báo ở dòng trạng thái. Dấu phân cách hàng nghìn
+      theo ngôn ngữ (`.` tiếng Việt, `,` còn lại). Chọn ở **Xem → Ngôn ngữ / Language** (nhãn luôn
+      kèm "Language" để người không đọc được ngôn ngữ hiện tại vẫn tìm thấy) và ô chọn ở màn hình chào.
+    - Tài liệu: `README.en.md`, `README.ko.md`, `README.zh.md`; gói zip kèm `GUIDE_EN/KO/ZH.txt`
+      và giấy phép OFL của Noto Sans CJK.

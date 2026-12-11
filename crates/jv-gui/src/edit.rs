@@ -21,6 +21,9 @@ use crate::document::{Document, ViewState};
 use crate::job::Job;
 use crate::theme::Palette;
 use crate::tools::Task;
+use jv_core::i18n::t;
+#[allow(unused_imports)]
+use jv_core::tr;
 
 /// Giá trị lớn hơn ngưỡng này không sửa trong hộp thoại (ô nhập văn bản lớn rất chậm).
 pub const MAX_EDIT_BYTES: usize = 1 << 20;
@@ -59,10 +62,10 @@ pub struct Editor {
 impl Editor {
     fn title(&self) -> &'static str {
         match self.kind {
-            EditKind::Value => "Sửa giá trị",
-            EditKind::Key => "Đổi tên khoá",
-            EditKind::InsertAfter => "Thêm phần tử phía sau",
-            EditKind::Append => "Thêm phần tử vào cuối",
+            EditKind::Value => t("Sửa giá trị"),
+            EditKind::Key => t("Đổi tên khoá"),
+            EditKind::InsertAfter => t("Thêm phần tử phía sau"),
+            EditKind::Append => t("Thêm phần tử vào cuối"),
         }
     }
 
@@ -76,9 +79,11 @@ impl Editor {
         match check_value(&text) {
             Ok(v) => Ok(v.to_string()),
             Err(e) => Err(match Diagnostic::new(&e, text.as_bytes()) {
-                Some(d) => format!(
-                    "{} (dòng {}, cột {})",
-                    d.message, d.location.line, d.location.column
+                Some(d) => tr!(
+                    "{0} (dòng {1}, cột {2})",
+                    d.message,
+                    d.location.line,
+                    d.location.column
                 ),
                 None => e.to_string(),
             }),
@@ -88,13 +93,13 @@ impl Editor {
     /// Đầu vào đủ để áp dụng: `Ok(())` hoặc lý do.
     fn check(&self) -> Result<(), String> {
         if self.needs_key && self.key.is_empty() {
-            return Err("Nhập tên khoá.".into());
+            return Err(t("Nhập tên khoá.").into());
         }
         if self.kind == EditKind::Key {
             return Ok(());
         }
         if self.value.trim().is_empty() && !self.as_text {
-            return Err("Nhập giá trị JSON, ví dụ 123, \"chuỗi\", true, null, [], {}.".into());
+            return Err(t("Nhập giá trị JSON, ví dụ 123, \"chuỗi\", true, null, [], {}.").into());
         }
         self.json_value().map(|_| ())
     }
@@ -118,7 +123,7 @@ impl Editor {
         let key = self.needs_key.then_some(self.key.as_str());
         let value = || {
             self.json_value()
-                .map_err(|_| refused("giá trị không hợp lệ"))
+                .map_err(|_| refused(t("giá trị không hợp lệ")))
         };
         match self.kind {
             EditKind::Value => edit::set_value(bytes, &self.entry, &value()?),
@@ -127,13 +132,13 @@ impl Editor {
             EditKind::Append => {
                 let c = self
                     .container
-                    .ok_or_else(|| refused("không phải container"))?;
+                    .ok_or_else(|| refused(t("không phải container")))?;
                 match c.child_count.checked_sub(1) {
                     None => edit::insert_into_empty(bytes, c.span(), key, &value()?),
                     Some(last) => {
                         let last = nav
                             .nth_child(&c, last)?
-                            .ok_or_else(|| refused("không tìm thấy phần tử cuối"))?;
+                            .ok_or_else(|| refused(t("không tìm thấy phần tử cuối")))?;
                         edit::insert_after(bytes, &last, key, &value()?)
                     }
                 }
@@ -143,10 +148,10 @@ impl Editor {
 
     fn done_message(&self) -> String {
         match self.kind {
-            EditKind::Value => format!("Đã sửa giá trị {}", self.path),
-            EditKind::Key => format!("Đã đổi tên khoá {} thành “{}”", self.path, self.key),
-            EditKind::InsertAfter => format!("Đã thêm phần tử sau {}", self.path),
-            EditKind::Append => format!("Đã thêm phần tử vào cuối {}", self.path),
+            EditKind::Value => tr!("Đã sửa giá trị {0}", self.path),
+            EditKind::Key => tr!("Đã đổi tên khoá {0} thành “{1}”", self.path, self.key),
+            EditKind::InsertAfter => tr!("Đã thêm phần tử sau {0}", self.path),
+            EditKind::Append => tr!("Đã thêm phần tử vào cuối {0}", self.path),
         }
     }
 }
@@ -222,8 +227,8 @@ impl JvApp {
     pub fn open_editor(&mut self, kind: EditKind) {
         if !self.can_open_editor(kind) {
             if kind == EditKind::Value {
-                let msg = format!(
-                    "Giá trị lớn hơn {} không sửa trực tiếp được.",
+                let msg = tr!(
+                    "Giá trị lớn hơn {0} không sửa trực tiếp được.",
                     human_size(MAX_EDIT_BYTES as u64)
                 );
                 self.set_status(&msg, true);
@@ -286,7 +291,7 @@ impl JvApp {
                 self.editor = None;
                 self.start_edit(Action::Apply(patch, msg), notify);
             }
-            Err(e) => self.set_status(&format!("Lỗi: {e}"), true),
+            Err(e) => self.set_status(&tr!("Lỗi: {0}", e), true),
         }
     }
 
@@ -301,10 +306,10 @@ impl JvApp {
         };
         match edit::delete(doc.tree().navigator().bytes(), &entry) {
             Ok(patch) => {
-                let msg = format!("Đã xoá {}", doc.selected_path());
+                let msg = tr!("Đã xoá {0}", doc.selected_path());
                 self.start_edit(Action::Apply(patch, msg), notify);
             }
-            Err(e) => self.set_status(&format!("Lỗi: {e}"), true),
+            Err(e) => self.set_status(&tr!("Lỗi: {0}", e), true),
         }
     }
 
@@ -343,7 +348,7 @@ impl JvApp {
         let cfg = self.cfg.clone();
         let focus = patch.focus_new;
         let job = Job::spawn(
-            "Đang áp dụng thay đổi",
+            t("Đang áp dụng thay đổi"),
             doc.len(),
             notify,
             move |progress, cancel| {
@@ -379,9 +384,9 @@ impl JvApp {
             return;
         };
         match result.and_then(|r| self.replace_document(r, action, focus, &view)) {
-            Ok(msg) => self.set_status(&format!("{msg} · chưa lưu (Ctrl+S để lưu)."), false),
-            Err(JvError::Cancelled) => self.set_status("Đã huỷ thay đổi.", false),
-            Err(e) => self.set_status(&format!("Không áp dụng được thay đổi: {e}"), true),
+            Ok(msg) => self.set_status(&tr!("{0} · chưa lưu (Ctrl+S để lưu).", msg), false),
+            Err(JvError::Cancelled) => self.set_status(t("Đã huỷ thay đổi."), false),
+            Err(e) => self.set_status(&tr!("Không áp dụng được thay đổi: {0}", e), true),
         }
     }
 
@@ -406,11 +411,11 @@ impl JvApp {
             }
             Action::Undo => {
                 state.history.commit_undo();
-                "Đã hoàn tác".to_string()
+                t("Đã hoàn tác").to_string()
             }
             Action::Redo => {
                 state.history.commit_redo();
-                "Đã làm lại".to_string()
+                t("Đã làm lại").to_string()
             }
         };
         state.in_memory = true;
@@ -455,10 +460,11 @@ impl JvApp {
         let Some(doc) = self.doc.as_mut() else { return };
         doc.edit_state_mut().history.mark_saved();
         let size = std::fs::metadata(&path).map_or(0, |m| m.len());
-        let msg = format!(
-            "Đã lưu {} ({}) trong {secs:.2} s",
+        let msg = tr!(
+            "Đã lưu {0} ({1}) trong {2} s",
             path.display(),
-            human_size(size)
+            human_size(size),
+            format!("{secs:.2}")
         );
         doc.set_path(path);
         self.set_status(&msg, false);
@@ -472,20 +478,20 @@ impl JvApp {
         };
         let answer = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Warning)
-            .set_title("Thay đổi chưa lưu")
-            .set_description(format!(
-                "Lưu các thay đổi vào {} trước khi đóng?",
+            .set_title(t("Thay đổi chưa lưu"))
+            .set_description(tr!(
+                "Lưu các thay đổi vào {0} trước khi đóng?",
                 file_name(doc.path())
             ))
             .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
-                "Lưu".into(),
-                "Không lưu".into(),
-                "Huỷ".into(),
+                t("Lưu").into(),
+                t("Không lưu").into(),
+                t("Huỷ").into(),
             ))
             .show();
         match answer {
-            rfd::MessageDialogResult::Custom(s) if s == "Lưu" => self.save_now(),
-            rfd::MessageDialogResult::Custom(s) if s == "Không lưu" => true,
+            rfd::MessageDialogResult::Custom(s) if s == t("Lưu") => self.save_now(),
+            rfd::MessageDialogResult::Custom(s) if s == t("Không lưu") => true,
             rfd::MessageDialogResult::Yes => self.save_now(),
             rfd::MessageDialogResult::No => true,
             _ => false,
@@ -504,7 +510,7 @@ impl JvApp {
                 true
             }
             Err(e) => {
-                self.set_status(&format!("Lưu thất bại: {e}"), true);
+                self.set_status(&tr!("Lưu thất bại: {0}", e), true);
                 false
             }
         }
@@ -544,11 +550,11 @@ impl JvApp {
                 ui.label(RichText::new(&ed.path).monospace().color(pal.muted));
                 ui.add_space(4.0);
                 if ed.needs_key {
-                    ui.label("Tên khoá");
+                    ui.label(t("Tên khoá"));
                     let r = ui.add(
                         TextEdit::singleline(&mut ed.key)
                             .desired_width(f32::INFINITY)
-                            .hint_text("ví dụ: ma_kh"),
+                            .hint_text(t("ví dụ: ma_kh")),
                     );
                     if std::mem::take(&mut ed.focus) {
                         r.request_focus();
@@ -561,16 +567,16 @@ impl JvApp {
                 ui.add_space(4.0);
                 let check = ed.check();
                 match &check {
-                    Ok(()) => ui.label(RichText::new("✓ Hợp lệ").color(pal.string)),
+                    Ok(()) => ui.label(RichText::new(t("✓ Hợp lệ")).color(pal.string)),
                     Err(msg) => ui.label(RichText::new(format!("✗ {msg}")).color(pal.error)),
                 };
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     apply |= ui
-                        .add_enabled(check.is_ok(), Button::new("Áp dụng"))
+                        .add_enabled(check.is_ok(), Button::new(t("Áp dụng")))
                         .on_hover_text("Ctrl+Enter")
                         .clicked();
-                    cancel = ui.button("Huỷ").on_hover_text("Esc").clicked();
+                    cancel = ui.button(t("Huỷ")).on_hover_text("Esc").clicked();
                 });
             });
         if !open || cancel {
@@ -589,19 +595,21 @@ fn ed_valid(ed: Option<&Editor>) -> bool {
 /// Ô nhập giá trị (nhiều dòng) + lựa chọn nhập văn bản thường.
 fn value_field(ui: &mut egui::Ui, ed: &mut Editor) {
     ui.horizontal(|ui| {
-        ui.label("Giá trị");
+        ui.label(t("Giá trị"));
         let toggled = ui
-            .checkbox(&mut ed.as_text, "Văn bản thường (tự thêm ngoặc kép)")
-            .on_hover_text("Bỏ chọn để nhập JSON: số, true/false, null, mảng, object…")
+            .checkbox(&mut ed.as_text, t("Văn bản thường (tự thêm ngoặc kép)"))
+            .on_hover_text(t(
+                "Bỏ chọn để nhập JSON: số, true/false, null, mảng, object…",
+            ))
             .changed();
         if toggled {
             ed.switch_mode();
         }
     });
     let hint = if ed.as_text {
-        "Nguyễn Văn A"
+        t("Nguyễn Văn A")
     } else {
-        "ví dụ: 123, \"chuỗi\", true, null, [1, 2], {\"k\": 1}"
+        t("ví dụ: 123, \"chuỗi\", true, null, [1, 2], {\"k\": 1}")
     };
     ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
         let r = ui.add(

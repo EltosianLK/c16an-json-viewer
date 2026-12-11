@@ -6,6 +6,9 @@ use jv_core::format::Style;
 use crate::app::{JvApp, DONATE_URL};
 use crate::edit::EditKind;
 use crate::tools::Task;
+use jv_core::i18n::{k, t, Lang};
+#[allow(unused_imports)]
+use jv_core::tr;
 
 /// Một lệnh có thể gọi từ menu, phím tắt hoặc nút.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +59,8 @@ pub enum Command {
     CollapseAll,
     /// Đổi giao diện sáng / tối.
     SetTheme(Theme),
+    /// Đổi ngôn ngữ giao diện (lưu lại cho lần mở sau).
+    SetLang(Lang),
     /// Phóng to giao diện.
     ZoomIn,
     /// Thu nhỏ giao diện.
@@ -141,11 +146,11 @@ impl JvApp {
             Command::FindPrev => self.step_result(false),
             Command::ToggleMatchCase => {
                 self.search.match_case ^= true;
-                self.toggled("Phân biệt hoa thường", self.search.match_case);
+                self.toggled(t("Phân biệt hoa thường"), self.search.match_case);
             }
             Command::ToggleAccents => {
                 self.search.ignore_accents ^= true;
-                self.toggled("Bỏ dấu", self.search.ignore_accents);
+                self.toggled(t("Bỏ dấu"), self.search.ignore_accents);
             }
             Command::FindAll => {
                 let repaint = ctx.clone();
@@ -174,6 +179,7 @@ impl JvApp {
                 }
             }
             Command::SetTheme(theme) => ctx.set_theme(theme),
+            Command::SetLang(lang) => self.set_language(lang),
             Command::ZoomIn => gui_zoom::zoom_in(ctx),
             Command::ZoomOut => gui_zoom::zoom_out(ctx),
             Command::ZoomReset => ctx.set_zoom_factor(1.0),
@@ -181,7 +187,7 @@ impl JvApp {
             Command::Donate => {
                 ctx.open_url(egui::OpenUrl::new_tab(DONATE_URL));
                 self.set_status(
-                    "Đã mở trang mời cafe (MoMo) trong trình duyệt. Cảm ơn bạn!",
+                    t("Đã mở trang mời cafe (MoMo) trong trình duyệt. Cảm ơn bạn!"),
                     false,
                 );
             }
@@ -192,35 +198,38 @@ impl JvApp {
 
 /// Phím tắt hiển thị trong menu và bảng phím tắt: (phím, mô tả).
 pub const SHORTCUTS: &[(&str, &str)] = &[
-    ("Ctrl+O", "Mở file"),
-    ("Ctrl+S / Ctrl+Shift+S", "Lưu / Lưu thành…"),
-    ("F2", "Sửa giá trị nút đang chọn"),
-    ("Insert", "Thêm phần tử phía sau nút đang chọn"),
-    ("Delete", "Xoá nút đang chọn"),
-    ("Ctrl+Z / Ctrl+Y", "Hoàn tác / làm lại"),
-    ("Ctrl+Enter", "Áp dụng trong hộp thoại sửa"),
-    ("Ctrl+F", "Tìm trong file"),
-    ("F3", "Tìm tiếp (quay vòng về đầu)"),
-    ("Ctrl+Shift+F", "Tìm tất cả — liệt kê mọi kết quả"),
-    ("F3 / Shift+F3", "Kết quả kế / trước trong bảng Tìm tất cả"),
-    ("Alt+C", "Bật / tắt phân biệt hoa thường khi tìm"),
-    ("Alt+D", "Bật / tắt bỏ dấu khi tìm (ha noi khớp Hà Nội)"),
-    ("Ctrl+T", "Xem mảng đang chọn dạng bảng / về cây"),
-    ("Ctrl+C", "Copy đường dẫn JSONPath"),
-    ("F7", "Kiểm tra cấu trúc JSON (báo dòng, cột lỗi)"),
-    ("↑ / ↓", "Chọn dòng trên / dưới"),
-    ("→ / Enter", "Bung nút, bung rồi thì vào con đầu"),
-    ("←", "Thu nút, thu rồi thì về cha"),
-    ("PageUp / PageDown", "Nhảy 20 dòng"),
-    ("Home / End", "Dòng đầu / cuối"),
-    ("Ctrl + / Ctrl −", "Phóng to / thu nhỏ giao diện"),
-    ("Nhấp đúp", "Bung / thu nút"),
+    ("Ctrl+O", k("Mở file")),
+    ("Ctrl+S / Ctrl+Shift+S", k("Lưu / Lưu thành…")),
+    ("F2", k("Sửa giá trị nút đang chọn")),
+    ("Insert", k("Thêm phần tử phía sau nút đang chọn")),
+    ("Delete", k("Xoá nút đang chọn")),
+    ("Ctrl+Z / Ctrl+Y", k("Hoàn tác / làm lại")),
+    ("Ctrl+Enter", k("Áp dụng trong hộp thoại sửa")),
+    ("Ctrl+F", k("Tìm trong file")),
+    ("F3", k("Tìm tiếp (quay vòng về đầu)")),
+    ("Ctrl+Shift+F", k("Tìm tất cả — liệt kê mọi kết quả")),
+    (
+        "F3 / Shift+F3",
+        k("Kết quả kế / trước trong bảng Tìm tất cả"),
+    ),
+    ("Alt+C", k("Bật / tắt phân biệt hoa thường khi tìm")),
+    ("Alt+D", k("Bật / tắt bỏ dấu khi tìm (ha noi khớp Hà Nội)")),
+    ("Ctrl+T", k("Xem mảng đang chọn dạng bảng / về cây")),
+    ("Ctrl+C", k("Copy đường dẫn JSONPath")),
+    ("F7", k("Kiểm tra cấu trúc JSON (báo dòng, cột lỗi)")),
+    ("↑ / ↓", k("Chọn dòng trên / dưới")),
+    ("→ / Enter", k("Bung nút, bung rồi thì vào con đầu")),
+    ("←", k("Thu nút, thu rồi thì về cha")),
+    ("PageUp / PageDown", k("Nhảy 20 dòng")),
+    ("Home / End", k("Dòng đầu / cuối")),
+    ("Ctrl + / Ctrl −", k("Phóng to / thu nhỏ giao diện")),
+    (k("Nhấp đúp"), k("Bung / thu nút")),
 ];
 
 impl JvApp {
     /// Báo trạng thái một tuỳ chọn bật / tắt.
     fn toggled(&mut self, name: &str, on: bool) {
-        let state = if on { "bật" } else { "tắt" };
+        let state = if on { t("bật") } else { t("tắt") };
         self.set_status(&format!("{name}: {state}."), false);
     }
 }

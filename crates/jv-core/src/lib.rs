@@ -8,6 +8,7 @@ pub mod archive;
 pub mod edit;
 pub mod error;
 pub mod format;
+pub mod i18n;
 pub mod index;
 pub mod location;
 pub mod matcher;

@@ -36,7 +36,10 @@ impl<T: Send + 'static> Job<T> {
         let (tx, rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&cancel);
+        // Thông báo / lỗi tạo ở luồng nền theo ngôn ngữ của giao diện.
+        let lang = jv_core::i18n::lang();
         std::thread::spawn(move || {
+            jv_core::i18n::set_lang(lang);
             let progress = |p: u64| {
                 // Bên nhận đã bị drop (job bị huỷ) → bỏ qua lỗi gửi.
                 let _ = tx.send(Msg::Progress(p));

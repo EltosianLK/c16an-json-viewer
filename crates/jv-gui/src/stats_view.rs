@@ -1,7 +1,7 @@
 //! "Thống kê trường": quét cả mảng ở luồng nền, kết quả hiện ở panel dưới — mỗi trường một
 //! dòng (có / thiếu / null / kiểu / min–max / số giá trị khác / phổ biến), copy được dạng TSV.
 
-use eframe::egui::{self, Align, Button, Label, Layout, RichText, ScrollArea, Ui};
+use eframe::egui::{self, Align, Button, Color32, Label, Layout, RichText, ScrollArea, Ui};
 use jv_core::preview::group_digits;
 use jv_core::stats::{self, Profile, HEADER};
 use jv_core::{ChildEntry, JvError, ValueKind};
@@ -9,19 +9,22 @@ use jv_core::{ChildEntry, JvError, ValueKind};
 use crate::app::JvApp;
 use crate::job::Job;
 use crate::theme::Palette;
+use jv_core::i18n::{k, t};
+#[allow(unused_imports)]
+use jv_core::tr;
 
 /// Tiêu đề cột hiển thị (cùng thứ tự [`HEADER`]).
 const LABELS: [&str; HEADER.len()] = [
-    "Trường",
-    "Có",
-    "Thiếu",
+    k("Trường"),
+    k("Có"),
+    k("Thiếu"),
     "Null",
-    "Kiểu",
-    "Nhỏ nhất",
-    "Lớn nhất",
-    "Độ dài",
-    "Số giá trị khác",
-    "Phổ biến",
+    k("Kiểu"),
+    k("Nhỏ nhất"),
+    k("Lớn nhất"),
+    k("Độ dài"),
+    k("Số giá trị khác"),
+    k("Phổ biến"),
 ];
 /// Cột "Kiểu" (tô màu cảnh báo khi trường lẫn nhiều kiểu).
 const KIND_COL: usize = 4;
@@ -46,6 +49,11 @@ pub struct StatsView {
 }
 
 impl StatsView {
+    /// Tính lại độ rộng cột ở frame sau (đổi ngôn ngữ thì tiêu đề dài ngắn khác).
+    pub fn reset_widths(&mut self) {
+        self.widths.clear();
+    }
+
     /// Kết quả, nếu đã quét xong.
     pub fn profile(&self) -> Option<&Profile> {
         self.done.as_ref().map(|(p, _)| p)
@@ -68,12 +76,12 @@ impl JvApp {
     /// Bắt đầu thống kê mảng [`Self::stats_target`] (thay kết quả cũ, nếu có).
     pub fn start_stats(&mut self, notify: impl Fn() + Send + 'static) {
         let (Some(doc), Some((entry, path))) = (&self.doc, self.stats_target()) else {
-            self.set_status("Chọn một mảng (array) để thống kê.", true);
+            self.set_status(t("Chọn một mảng (array) để thống kê."), true);
             return;
         };
         let nav = doc.tree().shared_navigator();
         let total = entry.value.end - entry.value.start;
-        let label = format!("Đang thống kê {path}");
+        let label = tr!("Đang thống kê {0}", path);
         let job = Job::spawn(label, total, notify, move |progress, cancel| {
             stats::profile(&nav, &entry, progress, cancel)
         });
@@ -94,11 +102,12 @@ impl JvApp {
             None => {}
             Some(Ok(profile)) => {
                 let secs = view.job.take().map_or(0.0, |j| j.elapsed().as_secs_f64());
-                let msg = format!(
-                    "Thống kê {} · {} phần tử × {} trường · {secs:.1} giây",
+                let msg = tr!(
+                    "Thống kê {0} · {1} phần tử × {2} trường · {3} giây",
                     view.path,
                     group_digits(profile.rows),
-                    profile.fields.len()
+                    profile.fields.len(),
+                    format!("{secs:.1}")
                 );
                 let lines = profile
                     .fields
@@ -111,7 +120,7 @@ impl JvApp {
             Some(Err(e)) => {
                 self.stats = None;
                 if !matches!(e, JvError::Cancelled) {
-                    self.set_status(&format!("Lỗi: {e}"), true);
+                    self.set_status(&tr!("Lỗi: {0}", e), true);
                 }
             }
         }
@@ -124,20 +133,20 @@ impl JvApp {
         };
         let mut close = false;
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Thống kê {}", view.path)).strong());
+            ui.label(RichText::new(tr!("Thống kê {0}", view.path)).strong());
             if let Some(p) = view.profile() {
-                let size = format!(
-                    "{} phần tử × {} trường",
+                let size = tr!(
+                    "{0} phần tử × {1} trường",
                     group_digits(p.rows),
                     p.fields.len()
                 );
                 ui.label(RichText::new(size).color(pal.muted));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                close = ui.button("Đóng").clicked();
-                let copy = ui.add_enabled(view.done.is_some(), Button::new("Copy bảng"));
+                close = ui.button(t("Đóng")).clicked();
+                let copy = ui.add_enabled(view.done.is_some(), Button::new(t("Copy bảng")));
                 if copy
-                    .on_hover_text("Copy dạng TSV, dán thẳng vào Excel")
+                    .on_hover_text(t("Copy dạng TSV, dán thẳng vào Excel"))
                     .clicked()
                 {
                     if let Some(p) = view.profile() {
@@ -156,7 +165,7 @@ impl JvApp {
                 stats_grid(ui, lines, &view.widths, pal);
             }
             None => {
-                ui.label(RichText::new("Đang thống kê…").color(pal.muted));
+                ui.label(RichText::new(t("Đang thống kê…")).color(pal.muted));
             }
         }
         if close {
@@ -170,49 +179,49 @@ fn notes(ui: &mut Ui, view: &StatsView, pal: &Palette) {
     let Some(p) = view.profile() else { return };
     let mut notes = Vec::new();
     if p.fields.iter().any(|f| !f.distinct().1) {
-        notes.push(format!(
-            "trường có hơn {} giá trị khác nhau: số đếm phổ biến là cận dưới (≈)",
+        notes.push(tr!(
+            "trường có hơn {0} giá trị khác nhau: số đếm phổ biến là cận dưới (≈)",
             stats::TRACKED
         ));
     }
     if p.capped {
-        notes.push(format!(
-            "chỉ thống kê {} trường đầu",
+        notes.push(tr!(
+            "chỉ thống kê {0} trường đầu",
             jv_core::table::MAX_COLUMNS
         ));
     }
     if p.fields.iter().any(|f| f.mixed_kinds()) {
-        notes.push("cột Kiểu tô màu: trường lẫn nhiều kiểu giá trị".into());
+        notes.push(t("cột Kiểu tô màu: trường lẫn nhiều kiểu giá trị").into());
     }
     for n in notes {
-        let text = RichText::new(format!("Lưu ý: {n}"))
-            .small()
-            .color(pal.muted);
+        let text = RichText::new(tr!("Lưu ý: {0}", n)).small().color(pal.muted);
         ui.label(text);
     }
 }
 
-/// Độ rộng các cột theo nội dung dài nhất (giới hạn [`MAX_CHARS`], trừ cột cuối).
+/// Độ rộng các cột theo nội dung dài nhất (giới hạn [`MAX_CHARS`] chữ số, trừ cột cuối).
 fn column_widths(ui: &Ui, lines: &[Line]) -> Vec<f32> {
+    // Đo bằng layout thật: chữ Hàn / Trung rộng gấp đôi chữ Latin.
     let mono = egui::TextStyle::Monospace.resolve(ui.style());
-    let char_width = ui.fonts_mut(|f| f.glyph_width(&mono, '0'));
+    let body = egui::TextStyle::Body.resolve(ui.style());
     let last = HEADER.len() - 1;
-    (0..HEADER.len())
-        .map(|col| {
-            let longest = lines
-                .iter()
-                .map(|(cells, _)| cells[col].chars().count())
-                .chain(std::iter::once(LABELS[col].chars().count()))
-                .max()
-                .unwrap_or(0);
-            let chars = if col == last {
-                longest
-            } else {
-                longest.min(MAX_CHARS)
-            };
-            chars as f32 * char_width + GAP
-        })
-        .collect()
+    ui.fonts_mut(|f| {
+        let max = MAX_CHARS as f32 * f.glyph_width(&mono, '0');
+        let mut widths = Vec::with_capacity(HEADER.len());
+        for col in 0..HEADER.len() {
+            let label = t(LABELS[col]).to_string();
+            let mut w = f
+                .layout_no_wrap(label, body.clone(), Color32::WHITE)
+                .size()
+                .x;
+            for (cells, _) in lines {
+                let cell = f.layout_no_wrap(cells[col].clone(), mono.clone(), Color32::WHITE);
+                w = w.max(cell.size().x);
+            }
+            widths.push(if col == last { w } else { w.min(max) } + GAP);
+        }
+        widths
+    })
 }
 
 /// Bảng thống kê: tiêu đề cố định, các dòng cuộn được hai chiều.
@@ -220,7 +229,7 @@ fn stats_grid(ui: &mut Ui, lines: &[Line], widths: &[f32], pal: &Palette) {
     let row_height = ui.spacing().interact_size.y;
     ScrollArea::both().auto_shrink(false).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
-        let header = LABELS.map(|l| RichText::new(l).strong());
+        let header = LABELS.map(|l| RichText::new(t(l)).strong());
         row(ui, header, widths, row_height);
         ui.separator();
         for (cells, mixed) in lines {

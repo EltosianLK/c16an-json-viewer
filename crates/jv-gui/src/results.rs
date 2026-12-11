@@ -13,6 +13,9 @@ use crate::app::{mode_note, JvApp};
 use crate::job::Job;
 use crate::theme::Palette;
 use crate::view::{kind_color, paint_row_background};
+use jv_core::i18n::t;
+#[allow(unused_imports)]
+use jv_core::tr;
 
 /// Báo GUI vẽ lại sau mỗi chừng này kết quả (không vẽ lại cho từng kết quả).
 const NOTIFY_EVERY: usize = 256;
@@ -70,12 +73,16 @@ impl Results {
         let n = group_digits(self.hits.len() as u64);
         let q = format!("“{}”{}", self.query, self.note);
         match self.state {
-            State::Running(_) => format!("Đang tìm… {n} kết quả cho {q}"),
+            State::Running(_) => tr!("Đang tìm… {0} kết quả cho {1}", n, q),
             State::Done { truncated: true } => {
-                format!("{n} kết quả đầu tiên cho {q} — còn nữa, hãy thu hẹp câu tìm")
+                tr!(
+                    "{0} kết quả đầu tiên cho {1} — còn nữa, hãy thu hẹp câu tìm",
+                    n,
+                    q
+                )
             }
-            State::Done { truncated: false } => format!("{n} kết quả cho {q}"),
-            State::Stopped => format!("{n} kết quả cho {q} — đã dừng"),
+            State::Done { truncated: false } => tr!("{0} kết quả cho {1}", n, q),
+            State::Stopped => tr!("{0} kết quả cho {1} — đã dừng", n, q),
         }
     }
 
@@ -115,7 +122,7 @@ impl JvApp {
         let inbox = Arc::new(Mutex::new(Vec::new()));
         let sink = Arc::clone(&inbox);
         let wake = notify.clone();
-        let label = format!("Đang tìm tất cả “{query}”");
+        let label = tr!("Đang tìm tất cả “{0}”", query);
         let job = Job::spawn(label, doc.len(), notify, move |progress, cancel| {
             let mut n = 0usize;
             let mut on_hit = |hit: Hit| {
@@ -162,7 +169,7 @@ impl JvApp {
             }
             Err(e) => {
                 r.state = State::Stopped;
-                (format!("Lỗi: {e}"), true)
+                (tr!("Lỗi: {0}", e), true)
             }
         };
         self.set_status(&msg, error);
@@ -201,10 +208,10 @@ impl JvApp {
             Ok(_) => {
                 let n = r.hits.len();
                 let path = doc.selected_path();
-                let msg = format!("Kết quả {}/{n} · dòng {} · {path}", i + 1, hit.line);
+                let msg = tr!("Kết quả {0}/{1} · dòng {2} · {3}", i + 1, n, hit.line, path);
                 (msg, false)
             }
-            Err(e) => (format!("Lỗi: {e}"), true),
+            Err(e) => (tr!("Lỗi: {0}", e), true),
         };
         r.current = Some(i);
         r.reveal = true;
@@ -220,10 +227,10 @@ impl JvApp {
         ui.horizontal(|ui| {
             ui.label(RichText::new(r.header()).strong());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                close = ui.button("Đóng").clicked();
-                let copy = ui.add_enabled(!r.hits.is_empty(), Button::new("Copy danh sách"));
+                close = ui.button(t("Đóng")).clicked();
+                let copy = ui.add_enabled(!r.hits.is_empty(), Button::new(t("Copy danh sách")));
                 if copy
-                    .on_hover_text("Copy dạng TSV, dán thẳng vào Excel")
+                    .on_hover_text(t("Copy dạng TSV, dán thẳng vào Excel"))
                     .clicked()
                 {
                     ui.ctx().copy_text(r.to_tsv());
@@ -275,7 +282,11 @@ fn hit_list(ui: &mut Ui, r: &mut Results, pal: &Palette) -> Option<usize> {
 fn hit_line(h: &Hit, mono: &egui::FontId, pal: &Palette, width: f32) -> LayoutJob {
     let fmt = |color| egui::TextFormat::simple(mono.clone(), color);
     let mut job = LayoutJob::default();
-    job.append(&format!("dòng {:<9}", h.line), 0.0, fmt(pal.muted));
+    job.append(
+        &tr!("dòng {0}", format!("{:<9}", h.line)),
+        0.0,
+        fmt(pal.muted),
+    );
     job.append(&elide_front(&h.path, MAX_PATH_CHARS), 0.0, fmt(pal.key));
     job.append(
         &format!("  {}", h.preview),

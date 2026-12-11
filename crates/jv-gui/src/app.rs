@@ -15,9 +15,13 @@ use crate::document::Document;
 use crate::edit::{EditJob, Editor};
 use crate::job::Job;
 use crate::results::Results;
+use crate::settings;
 use crate::stats_view::StatsView;
 use crate::table_view::TableView;
 use crate::tools::{ErrorReport, ToolJob};
+use jv_core::i18n::{t, Lang};
+#[allow(unused_imports)]
+use jv_core::tr;
 
 /// Tên ứng dụng (tiêu đề cửa sổ).
 pub const APP_NAME: &str = "c16an JSON Viewer";
@@ -85,9 +89,9 @@ impl Search {
 
 /// Ghi chú chế độ cho dòng trạng thái, ví dụ ` (khớp chính xác, phân biệt hoa thường)`.
 pub fn mode_note(query: &Query) -> String {
-    let exact = query.exact.then_some("khớp chính xác");
-    let case = (!query.ignore_case).then_some("phân biệt hoa thường");
-    let accents = query.ignore_accents.then_some("bỏ dấu");
+    let exact = query.exact.then_some(t("khớp chính xác"));
+    let case = (!query.ignore_case).then_some(t("phân biệt hoa thường"));
+    let accents = query.ignore_accents.then_some(t("bỏ dấu"));
     let notes: Vec<&str> = exact.into_iter().chain(case).chain(accents).collect();
     if notes.is_empty() {
         String::new()
@@ -129,6 +133,10 @@ pub struct JvApp {
     pub show_shortcuts: bool,
     /// Logo c16an (nạp lần đầu khi cần vẽ).
     pub logo: Option<egui::TextureHandle>,
+    /// Ngôn ngữ giao diện (đặt cho luồng UI đầu mỗi frame).
+    pub lang: Lang,
+    /// File cấu hình để lưu ngôn ngữ đã chọn (`None`: không lưu, như trong test).
+    pub settings: Option<PathBuf>,
 }
 
 impl JvApp {
@@ -148,7 +156,7 @@ impl JvApp {
             table: None,
             stats: None,
             status: Status {
-                text: "Mở file JSON (Ctrl+O) hoặc kéo-thả vào cửa sổ.".into(),
+                text: t("Mở file JSON (Ctrl+O) hoặc kéo-thả vào cửa sổ.").into(),
                 error: false,
             },
             focus_search: false,
@@ -156,6 +164,8 @@ impl JvApp {
             title: String::new(),
             show_shortcuts: false,
             logo: None,
+            lang: Lang::Vi,
+            settings: None,
         }
     }
 
@@ -163,7 +173,7 @@ impl JvApp {
     pub fn open(&mut self, path: PathBuf, notify: impl Fn() + Send + 'static) {
         let total = std::fs::metadata(&path).map_or(0, |m| m.len());
         self.last_opened = file_name(&path);
-        let label = format!("Đang lập chỉ mục {}", self.last_opened);
+        let label = tr!("Đang lập chỉ mục {0}", self.last_opened);
         let cfg = self.cfg.clone();
         self.loading = Some(Job::spawn(label, total, notify, move |progress, cancel| {
             let src = Arc::new(FileSource::open(&path)?);
@@ -188,7 +198,7 @@ impl JvApp {
             _ => doc.selected_offset(),
         };
         let nav = doc.tree().shared_navigator();
-        let label = format!("Đang tìm “{query}”");
+        let label = tr!("Đang tìm “{0}”", query);
         let parsed = self.search.parse(&query);
         let job = Job::spawn(label, doc.len(), notify, move |progress, cancel| {
             let hit = parsed.find_wrapping(&nav, from, DEFAULT_CHUNK, progress, cancel)?;
@@ -243,7 +253,7 @@ impl JvApp {
             self.stats = None;
         }
         if loading | search | edit | all | table | stats | self.tool.take().is_some() {
-            self.set_status("Đã huỷ.", false);
+            self.set_status(t("Đã huỷ."), false);
         }
     }
 
@@ -251,8 +261,8 @@ impl JvApp {
         let loaded = match result {
             Ok(Ok(loaded)) => loaded,
             Ok(Err(diag)) => return self.show_error(diag, false),
-            Err(JvError::Cancelled) => return self.set_status("Đã huỷ lập chỉ mục.", false),
-            Err(e) => return self.set_status(&format!("Lỗi: {e}"), true),
+            Err(JvError::Cancelled) => return self.set_status(t("Đã huỷ lập chỉ mục."), false),
+            Err(e) => return self.set_status(&tr!("Lỗi: {0}", e), true),
         };
         // Giữ một tham chiếu dữ liệu để định vị lỗi nếu dựng cây thất bại
         // (lập chỉ mục dễ dãi cho qua, lỗi nằm ngay ở cấp đầu như `[1, 2, ]`).
@@ -266,18 +276,19 @@ impl JvApp {
             }
             Err(e) => match Diagnostic::new(&e, src.bytes()) {
                 Some(diag) => self.show_error(diag, false),
-                None => self.set_status(&format!("Lỗi: {e}"), true),
+                None => self.set_status(&tr!("Lỗi: {0}", e), true),
             },
         }
     }
 
     fn on_opened(&mut self, doc: Document, secs: f64) {
         self.set_status(
-            &format!(
-                "Đã mở {} · {} · {} container · mở trong {secs:.2} s",
+            &tr!(
+                "Đã mở {0} · {1} · {2} container · mở trong {3} s",
                 file_name(doc.path()),
                 human_size(doc.len()),
-                group_digits(doc.container_count() as u64)
+                group_digits(doc.container_count() as u64),
+                format!("{secs:.2}")
             ),
             false,
         );
@@ -288,6 +299,23 @@ impl JvApp {
         self.editor = None;
         self.edit_job = None;
         self.forget_offsets();
+    }
+
+    /// Đổi ngôn ngữ giao diện và lưu lựa chọn.
+    pub fn set_language(&mut self, lang: Lang) {
+        self.lang = lang;
+        jv_core::i18n::set_lang(lang);
+        // Tiêu đề cột thống kê đổi chữ: tính lại độ rộng.
+        if let Some(stats) = self.stats.as_mut() {
+            stats.reset_widths();
+        }
+        let saved = self
+            .settings
+            .as_deref()
+            .map(|p| settings::save_lang(p, lang));
+        if let Some(Err(e)) = saved {
+            self.set_status(&tr!("Không lưu được cấu hình: {0}", e), true);
+        }
     }
 
     /// Bỏ mọi thứ gắn với offset của dữ liệu cũ (kết quả tìm, bảng, thống kê). Gọi ở mọi chỗ thay
@@ -303,16 +331,19 @@ impl JvApp {
         let mode = mode_note(&self.search.parse(&query));
         match result.and_then(|hit| hit.map(|off| doc.reveal(off).map(|_| off)).transpose()) {
             Ok(Some(offset)) => {
-                let msg = format!(
-                    "Tìm thấy “{query}”{mode} tại offset {offset} · {}",
+                let msg = tr!(
+                    "Tìm thấy “{0}”{1} tại offset {2} · {3}",
+                    query,
+                    mode,
+                    offset,
                     doc.selected_path()
                 );
                 self.search.last = Some((query, offset));
                 self.set_status(&msg, false);
             }
-            Ok(None) => self.set_status(&format!("Không tìm thấy “{query}”{mode}."), true),
-            Err(JvError::Cancelled) => self.set_status("Đã huỷ tìm kiếm.", false),
-            Err(e) => self.set_status(&format!("Lỗi: {e}"), true),
+            Ok(None) => self.set_status(&tr!("Không tìm thấy “{0}”{1}.", query, mode), true),
+            Err(JvError::Cancelled) => self.set_status(t("Đã huỷ tìm kiếm."), false),
+            Err(e) => self.set_status(&tr!("Lỗi: {0}", e), true),
         }
     }
 
@@ -321,7 +352,7 @@ impl JvApp {
         if let Some(doc) = &self.doc {
             let path = doc.selected_path();
             ctx.copy_text(path.clone());
-            self.set_status(&format!("Đã copy đường dẫn: {path}"), false);
+            self.set_status(&tr!("Đã copy đường dẫn: {0}", path), false);
         }
     }
 
@@ -331,8 +362,8 @@ impl JvApp {
             return;
         };
         if raw.len() > MAX_COPY_BYTES {
-            let msg = format!(
-                "Giá trị {} quá lớn để copy (tối đa {}).",
+            let msg = tr!(
+                "Giá trị {0} quá lớn để copy (tối đa {1}).",
                 human_size(raw.len() as u64),
                 human_size(MAX_COPY_BYTES as u64)
             );
@@ -342,7 +373,7 @@ impl JvApp {
         let text = String::from_utf8_lossy(raw).into_owned();
         let size = human_size(raw.len() as u64);
         ctx.copy_text(text);
-        self.set_status(&format!("Đã copy giá trị ({size})."), false);
+        self.set_status(&tr!("Đã copy giá trị ({0}).", size), false);
     }
 
     /// Hộp thoại mở file (Ctrl+O / nút "Mở file").
@@ -352,7 +383,7 @@ impl JvApp {
         }
         let picked = rfd::FileDialog::new()
             .add_filter("JSON", &["json", "geojson", "txt"])
-            .add_filter("Tất cả", &["*"])
+            .add_filter(t("Tất cả"), &["*"])
             .pick_file();
         if let Some(path) = picked {
             let ctx = ctx.clone();
@@ -395,7 +426,7 @@ impl JvApp {
             self.run(cmd, ctx);
         }
         if let Err(e) = self.navigate(&keys) {
-            self.set_status(&format!("Lỗi: {e}"), true);
+            self.set_status(&tr!("Lỗi: {0}", e), true);
         }
     }
 

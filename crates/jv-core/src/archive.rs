@@ -183,7 +183,7 @@ fn compress_batch(
         for handle in handles {
             let done = handle
                 .join()
-                .map_err(|_| compress_error("luồng nén dừng bất thường"))?;
+                .map_err(|_| compress_error(crate::i18n::t("luồng nén dừng bất thường")))?;
             pieces.extend(done?);
         }
         Ok(pieces)
@@ -191,7 +191,10 @@ fn compress_batch(
 }
 
 fn compress_error(reason: &str) -> JvError {
-    io(std::io::Error::other(format!("lỗi nén Deflate: {reason}")))
+    io(std::io::Error::other(crate::tr!(
+        "lỗi nén Deflate: {0}",
+        reason
+    )))
 }
 
 /// Nén khối thứ `i`. Khối cuối kết thúc luồng (`Finish`); khối khác dừng ở ranh giới byte
@@ -451,14 +454,14 @@ mod tests {
         (f.name().to_string(), data)
     }
 
-    /// JSON giả lập dữ liệu tín dụng, ~`n` byte.
+    /// JSON giả lập danh sách bản ghi, ~`n` byte.
     fn sample(n: usize) -> Vec<u8> {
         let mut s = String::from("[");
         let mut i = 0u64;
         while s.len() < n {
             let x = i.wrapping_mul(2_654_435_761) % 1_000_000_007;
             s.push_str(&format!(
-                r#"{{"ma_kh":"KH{i:07}","ten":"Nguyễn Văn {}","du_no":{x},"nhom_no":{}}},"#,
+                r#"{{"ma_kh":"KH{i:07}","ten":"Nguyễn Văn {}","so_du":{x},"hang":{}}},"#,
                 x % 97,
                 x % 5 + 1
             ));
@@ -471,8 +474,8 @@ mod tests {
     #[test]
     fn round_trip_keeps_name_and_bytes() {
         let data = "\u{feff}{\"tên\": \"Việt Nam\"}".as_bytes();
-        let (name, back) = unzip(zip_bytes(data, "dữ liệu tín dụng.json", false));
-        assert_eq!(name, "dữ liệu tín dụng.json");
+        let (name, back) = unzip(zip_bytes(data, "dữ liệu mẫu.json", false));
+        assert_eq!(name, "dữ liệu mẫu.json");
         assert_eq!(back, data, "giữ nguyên từng byte, kể cả BOM");
     }
 
@@ -561,12 +564,12 @@ mod tests {
     #[test]
     fn zip_file_keeps_file_name_and_refuses_self() {
         let dir = tempfile::tempdir().unwrap();
-        let input = dir.path().join("Dư nợ T12.json");
+        let input = dir.path().join("Báo cáo T12.json");
         std::fs::write(&input, "\u{feff}[1, 2]").unwrap();
         let out = zip_path(&input);
         zip_file(&input, &out, &|_| {}, &AtomicBool::new(false)).unwrap();
         let (name, data) = unzip(std::fs::read(&out).unwrap());
-        assert_eq!(name, "Dư nợ T12.json");
+        assert_eq!(name, "Báo cáo T12.json");
         assert_eq!(data, std::fs::read(&input).unwrap());
         let same = zip_file(&input, &input, &|_| {}, &AtomicBool::new(false));
         assert!(matches!(same, Err(JvError::SameFile { .. })));

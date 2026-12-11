@@ -18,6 +18,9 @@ use jv_core::JvError;
 use crate::app::{file_name, JvApp};
 use crate::job::Job;
 use crate::theme::Palette;
+use jv_core::i18n::t;
+#[allow(unused_imports)]
+use jv_core::tr;
 
 /// Kết quả job công cụ.
 pub enum Outcome {
@@ -67,11 +70,11 @@ impl Task {
 
     fn label(&self) -> String {
         match self {
-            Task::Check => "Đang kiểm tra cấu trúc JSON".to_string(),
-            Task::Export(path, _) => format!("Đang xuất {}", file_name(path)),
-            Task::Zip(path) => format!("Đang nén thành {}", file_name(path)),
-            Task::Save(path) => format!("Đang lưu {}", file_name(path)),
-            Task::Csv(path, _) => format!("Đang xuất {}", file_name(path)),
+            Task::Check => t("Đang kiểm tra cấu trúc JSON").to_string(),
+            Task::Export(path, _) => tr!("Đang xuất {0}", file_name(path)),
+            Task::Zip(path) => tr!("Đang nén thành {0}", file_name(path)),
+            Task::Save(path) => tr!("Đang lưu {0}", file_name(path)),
+            Task::Csv(path, _) => tr!("Đang xuất {0}", file_name(path)),
         }
     }
 }
@@ -158,7 +161,7 @@ impl JvApp {
             return;
         };
         if let Err(e) = jv_core::output::ensure_distinct(&input, &out) {
-            self.set_status(&format!("Lỗi: {e}"), true);
+            self.set_status(&tr!("Lỗi: {0}", e), true);
             return;
         }
         let ctx = ctx.clone();
@@ -169,7 +172,7 @@ impl JvApp {
     pub fn zip_current(&mut self, ctx: &egui::Context) {
         let Some(doc) = &self.doc else { return };
         if doc.is_dirty() {
-            self.set_status("Hãy lưu thay đổi (Ctrl+S) trước khi nén.", true);
+            self.set_status(t("Hãy lưu thay đổi (Ctrl+S) trước khi nén."), true);
             return;
         }
         let out = archive::zip_path(doc.path());
@@ -190,15 +193,17 @@ impl JvApp {
         match result {
             Ok(Outcome::Valid(s)) => {
                 let msg = match out {
-                    None => format!(
-                        "✓ JSON hợp lệ · {} giá trị · sâu tối đa {} · kiểm tra trong {secs:.2} s",
+                    None => tr!(
+                        "✓ JSON hợp lệ · {0} giá trị · sâu tối đa {1} · kiểm tra trong {2} s",
                         group_digits(s.values),
-                        s.max_depth
+                        s.max_depth,
+                        format!("{secs:.2}")
                     ),
-                    Some(path) => format!(
-                        "Đã xuất {} ({}) trong {secs:.2} s",
+                    Some(path) => tr!(
+                        "Đã xuất {0} ({1}) trong {2} s",
                         path.display(),
-                        human_size(std::fs::metadata(&path).map_or(0, |m| m.len()))
+                        human_size(std::fs::metadata(&path).map_or(0, |m| m.len())),
+                        format!("{secs:.2}")
                     ),
                 };
                 self.set_status(&msg, false);
@@ -206,10 +211,13 @@ impl JvApp {
             Ok(Outcome::Zipped(s)) => {
                 let ratio = s.archive as f64 * 100.0 / s.uncompressed.max(1) as f64;
                 let name = out.as_deref().map_or_else(String::new, file_name);
-                let msg = format!(
-                    "Đã nén thành {name}: {} → {} ({ratio:.1}%) trong {secs:.2} s",
+                let msg = tr!(
+                    "Đã nén thành {0}: {1} → {2} ({3}%) trong {4} s",
+                    name,
                     human_size(s.uncompressed),
-                    human_size(s.archive)
+                    human_size(s.archive),
+                    format!("{ratio:.1}"),
+                    format!("{secs:.2}")
                 );
                 self.set_status(&msg, false);
             }
@@ -224,9 +232,12 @@ impl JvApp {
                 warnings,
             }) => {
                 let name = out.as_deref().map_or_else(String::new, file_name);
-                let mut msg = format!(
-                    "Đã xuất {name}: {} dòng × {columns} cột trong {secs:.2} s.",
-                    group_digits(rows)
+                let mut msg = tr!(
+                    "Đã xuất {0}: {1} dòng × {2} cột trong {3} s.",
+                    name,
+                    group_digits(rows),
+                    columns,
+                    format!("{secs:.2}")
                 );
                 for w in warnings {
                     msg.push(' ');
@@ -235,8 +246,8 @@ impl JvApp {
                 self.set_status(&msg, false);
             }
             Ok(Outcome::Invalid(diag)) => self.show_error(diag, true),
-            Err(JvError::Cancelled) => self.set_status("Đã huỷ.", false),
-            Err(e) => self.set_status(&format!("Lỗi: {e}"), true),
+            Err(JvError::Cancelled) => self.set_status(t("Đã huỷ."), false),
+            Err(e) => self.set_status(&tr!("Lỗi: {0}", e), true),
         }
     }
 
@@ -247,8 +258,8 @@ impl JvApp {
             _ => self.last_opened.clone(),
         };
         self.set_status(
-            &format!(
-                "JSON không hợp lệ tại {} — xem cửa sổ lỗi.",
+            &tr!(
+                "JSON không hợp lệ tại {0} — xem cửa sổ lỗi.",
                 diag.position()
             ),
             true,
@@ -275,7 +286,7 @@ impl JvApp {
         };
         let mut open = !ctx.input(|i| i.key_pressed(Key::Escape));
         let mut goto = false;
-        Window::new(format!("Lỗi cấu trúc JSON — {}", report.file))
+        Window::new(tr!("Lỗi cấu trúc JSON — {0}", report.file))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -283,7 +294,7 @@ impl JvApp {
             .show(ctx, |ui| {
                 let d = &report.diag;
                 ui.label(RichText::new(&d.message).strong().color(pal.error));
-                ui.label(RichText::new(format!("Tại {}", d.position())).color(pal.muted));
+                ui.label(RichText::new(tr!("Tại {0}", d.position())).color(pal.muted));
                 ui.add_space(6.0);
                 Frame::new()
                     .fill(ui.visuals().extreme_bg_color)
@@ -300,8 +311,8 @@ impl JvApp {
                     });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    goto = report.in_doc && ui.button("Đến vị trí lỗi").clicked();
-                    if ui.button("Copy thông báo").clicked() {
+                    goto = report.in_doc && ui.button(t("Đến vị trí lỗi")).clicked();
+                    if ui.button(t("Copy thông báo")).clicked() {
                         ui.ctx()
                             .copy_text(format!("{}\n{}", d.message, d.position()));
                     }
@@ -320,8 +331,8 @@ impl JvApp {
 fn confirm_overwrite(out: &Path) -> bool {
     let answer = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Warning)
-        .set_title("File .zip đã tồn tại")
-        .set_description(format!("{} đã có. Ghi đè?", out.display()))
+        .set_title(t("File .zip đã tồn tại"))
+        .set_description(tr!("{0} đã có. Ghi đè?", out.display()))
         .set_buttons(rfd::MessageButtons::YesNo)
         .show();
     answer == rfd::MessageDialogResult::Yes

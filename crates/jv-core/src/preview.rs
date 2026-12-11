@@ -77,8 +77,8 @@ pub fn detail(bytes: &[u8], value: Span, cfg: &Config) -> Detail {
         let head = raw_prefix(raw, cfg.detail_raw_bytes);
         return Detail {
             text: String::from_utf8_lossy(head).into_owned(),
-            note: Some(format!(
-                "Giá trị {} — chỉ hiển thị {} đầu (raw).",
+            note: Some(crate::tr!(
+                "Giá trị {0} — chỉ hiển thị {1} đầu (raw).",
                 human_size(value.len()),
                 human_size(head.len() as u64)
             )),
@@ -94,10 +94,11 @@ pub fn detail(bytes: &[u8], value: Span, cfg: &Config) -> Detail {
             return Detail { text, note: None };
         }
         Err(crate::JvError::Output { .. }) => {
-            "Giá trị lồng quá sâu để định dạng đẹp; hiển thị raw.".to_string()
+            crate::tr!("Giá trị lồng quá sâu để định dạng đẹp; hiển thị raw.")
         }
-        Err(_) => "Giá trị này không phải JSON hợp lệ; hiển thị raw. Nhấn F7 để xem dòng, cột lỗi."
-            .to_string(),
+        Err(_) => crate::tr!(
+            "Giá trị này không phải JSON hợp lệ; hiển thị raw. Nhấn F7 để xem dòng, cột lỗi."
+        ),
     };
     Detail {
         text: String::from_utf8_lossy(raw).into_owned(),
@@ -123,7 +124,7 @@ impl Limited {
 impl Write for Limited {
     fn write(&mut self, data: &[u8]) -> io::Result<usize> {
         if (self.buf.len() + data.len()) as u64 > self.limit {
-            return Err(io::Error::other("vượt giới hạn hiển thị"));
+            return Err(io::Error::other(crate::i18n::t("vượt giới hạn hiển thị")));
         }
         self.buf.extend_from_slice(data);
         Ok(data.len())
@@ -153,10 +154,11 @@ pub fn human_size(bytes: u64) -> String {
 /// `12345678` → `12.345.678` (phân tách hàng nghìn kiểu Việt Nam).
 pub fn group_digits(n: u64) -> String {
     let digits = n.to_string();
+    let sep = crate::i18n::lang().thousands_separator();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, ch) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('.');
+            out.push(sep);
         }
         out.push(ch);
     }

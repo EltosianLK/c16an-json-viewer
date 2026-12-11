@@ -17,6 +17,9 @@ use crate::job::Job;
 use crate::theme::Palette;
 use crate::tools::Task;
 use crate::view::{kind_color, paint_row_background};
+use jv_core::i18n::t;
+#[allow(unused_imports)]
+use jv_core::tr;
 
 /// Số ký tự tối đa hiện trong một ô.
 const CELL_CHARS: usize = 80;
@@ -65,12 +68,12 @@ impl JvApp {
         }
         let Some(doc) = &self.doc else { return };
         let Some(entry) = doc.selected_entry().filter(|e| e.kind == ValueKind::Array) else {
-            self.set_status("Chọn một mảng (array) để xem dạng bảng.", true);
+            self.set_status(t("Chọn một mảng (array) để xem dạng bảng."), true);
             return;
         };
         let nav = doc.tree().shared_navigator();
         let path = doc.selected_path();
-        let label = format!("Đang dựng bảng {path}");
+        let label = tr!("Đang dựng bảng {0}", path);
         let job = Job::spawn(label, 0, notify, move |_, _| {
             let table = Table::new(&nav, &entry)?;
             // Lập checkpoint ở đây để cuộn tới dòng xa trên luồng UI không bị khựng.
@@ -103,8 +106,8 @@ impl JvApp {
             None => {}
             Some(Ok(table)) => {
                 view.job = None;
-                let msg = format!(
-                    "Bảng {} · {} dòng × {} cột",
+                let msg = tr!(
+                    "Bảng {0} · {1} dòng × {2} cột",
                     view.path,
                     group_digits(table.rows()),
                     table.columns().len()
@@ -115,7 +118,7 @@ impl JvApp {
             Some(Err(e)) => {
                 self.table = None;
                 if !matches!(e, JvError::Cancelled) {
-                    self.set_status(&format!("Lỗi: {e}"), true);
+                    self.set_status(&tr!("Lỗi: {0}", e), true);
                 }
             }
         }
@@ -144,7 +147,7 @@ impl JvApp {
     pub fn start_csv(&mut self, out: PathBuf, table: Arc<Table>, ctx: &egui::Context) {
         if let Some(doc) = &self.doc {
             if let Err(e) = jv_core::output::ensure_distinct(doc.path(), &out) {
-                self.set_status(&format!("Lỗi: {e}"), true);
+                self.set_status(&tr!("Lỗi: {0}", e), true);
                 return;
             }
         }
@@ -162,43 +165,39 @@ impl JvApp {
         let mut export = false;
         let mut stats = false;
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Bảng {}", view.path)).strong());
+            ui.label(RichText::new(tr!("Bảng {0}", view.path)).strong());
             if let Some(t) = &view.table {
-                let size = format!(
-                    "{} dòng × {} cột",
+                let size = tr!(
+                    "{0} dòng × {1} cột",
                     group_digits(t.rows()),
                     t.columns().len()
                 );
                 ui.label(RichText::new(size).color(pal.muted));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                close = ui.button("Về cây").on_hover_text("Ctrl+T").clicked();
+                close = ui.button(t("Về cây")).on_hover_text("Ctrl+T").clicked();
                 stats = ui
-                    .button("Thống kê")
-                    .on_hover_text("Đếm có / thiếu / kiểu / giá trị phổ biến của từng cột")
+                    .button(t("Thống kê"))
+                    .on_hover_text(t("Đếm có / thiếu / kiểu / giá trị phổ biến của từng cột"))
                     .clicked();
                 export = ui
-                    .add_enabled(view.table.is_some(), Button::new("Xuất CSV…"))
-                    .on_hover_text("UTF-8 có BOM, mở thẳng bằng Excel")
+                    .add_enabled(view.table.is_some(), Button::new(t("Xuất CSV…")))
+                    .on_hover_text(t("UTF-8 có BOM, mở thẳng bằng Excel"))
                     .clicked();
             });
         });
         if let Some(t) = view.table.clone() {
             for w in table::warnings(&t) {
-                ui.label(
-                    RichText::new(format!("Lưu ý: {w}"))
-                        .small()
-                        .color(pal.muted),
-                );
+                ui.label(RichText::new(tr!("Lưu ý: {0}", w)).small().color(pal.muted));
             }
             ui.separator();
             match grid(ui, view, &t, doc.tree().navigator(), pal) {
                 Ok(p) => picked = p,
-                Err(e) => self.set_status(&format!("Lỗi: {e}"), true),
+                Err(e) => self.set_status(&tr!("Lỗi: {0}", e), true),
             }
         } else {
             ui.separator();
-            ui.label(RichText::new("Đang dựng bảng…").color(pal.muted));
+            ui.label(RichText::new(t("Đang dựng bảng…")).color(pal.muted));
         }
         if close {
             self.table = None;
@@ -219,10 +218,10 @@ impl JvApp {
         view.selected = Some(entry.index);
         let msg = match doc.reveal(entry.value.start) {
             Ok(_) => (
-                format!("Dòng {} · {}", entry.index, doc.selected_path()),
+                tr!("Dòng {0} · {1}", entry.index, doc.selected_path()),
                 false,
             ),
-            Err(e) => (format!("Lỗi: {e}"), true),
+            Err(e) => (tr!("Lỗi: {0}", e), true),
         };
         self.set_status(&msg.0, msg.1);
     }
@@ -339,7 +338,7 @@ impl TableView {
         let slider = egui::Slider::new(&mut v, 0.0..=max_top as f64)
             .vertical()
             .show_value(false);
-        let hint = format!("{} / {} dòng", group_digits(self.top), group_digits(rows));
+        let hint = tr!("{0} / {1} dòng", group_digits(self.top), group_digits(rows));
         if ui.add(slider).on_hover_text(hint).changed() {
             self.top = max_top - (v.round() as u64).min(max_top);
         }

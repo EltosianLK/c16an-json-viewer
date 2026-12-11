@@ -176,7 +176,8 @@ impl Table {
     ) -> Result<u64> {
         let out = |e| JvError::Output { source: e };
         w.write_all(b"\xEF\xBB\xBF").map_err(out)?;
-        write_record(w, self.columns.iter().map(|c| Cow::Borrowed(c.as_str()))).map_err(out)?;
+        let header = self.columns.iter().map(|c| Cow::Borrowed(column_label(c)));
+        write_record(w, header).map_err(out)?;
         let mut cells: Vec<Option<Cow<str>>> = vec![None; self.columns.len()];
         let mut rows = 0u64;
         for child in nav.children(&self.array) {
@@ -218,21 +219,30 @@ pub fn csv_to_file(
     write_atomically(out, |w| table.write_csv(nav, w, progress, cancel))
 }
 
+/// Tên cột để hiển thị: cột [`VALUE_COLUMN`] theo ngôn ngữ hiện tại, cột khác giữ nguyên.
+pub fn column_label(name: &str) -> &str {
+    if name == VALUE_COLUMN {
+        crate::i18n::t(VALUE_COLUMN)
+    } else {
+        name
+    }
+}
+
 /// Cảnh báo cho người dùng về bảng sắp xuất (thiếu cột, vượt giới hạn Excel), mỗi ý một dòng.
 pub fn warnings(table: &Table) -> Vec<String> {
     let mut out = Vec::new();
     if table.rows() > table.sampled() {
-        out.push(format!(
-            "Cột lấy từ {} phần tử đầu; khoá chỉ có ở phần tử sau không được xuất.",
+        out.push(crate::tr!(
+            "Cột lấy từ {0} phần tử đầu; khoá chỉ có ở phần tử sau không được xuất.",
             crate::preview::group_digits(table.sampled())
         ));
     }
     if table.capped() {
-        out.push(format!("Chỉ giữ {MAX_COLUMNS} cột đầu tiên."));
+        out.push(crate::tr!("Chỉ giữ {0} cột đầu tiên.", MAX_COLUMNS));
     }
     if table.rows() >= EXCEL_MAX_ROWS {
-        out.push(format!(
-            "Excel chỉ mở được {} dòng đầu.",
+        out.push(crate::tr!(
+            "Excel chỉ mở được {0} dòng đầu.",
             crate::preview::group_digits(EXCEL_MAX_ROWS - 1)
         ));
     }
@@ -345,7 +355,7 @@ pub(crate) fn array_of(nav: &Navigator, entry: &ChildEntry) -> Result<Container>
         })
 }
 
-/// Tên loại giá trị cho thông báo lỗi.
+/// Tên loại giá trị (khoá tiếng Việt; dịch bằng [`crate::i18n::t`] lúc hiển thị).
 pub(crate) fn kind_name(kind: ValueKind) -> &'static str {
     match kind {
         ValueKind::Object => "object",

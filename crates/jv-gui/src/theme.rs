@@ -18,18 +18,25 @@ pub const LOGO_PNG: &[u8] = include_bytes!("../../../icon/c16an-256.png");
 const ROBOTO: &[u8] = include_bytes!("../../../assets/fonts/Roboto-Regular.ttf");
 /// Phông chữ đơn cách cho dữ liệu JSON: Roboto Mono (SIL OFL 1.1).
 const ROBOTO_MONO: &[u8] = include_bytes!("../../../assets/fonts/RobotoMono-Regular.ttf");
+/// Chữ Hàn / Trung của bản dịch giao diện: Noto Sans CJK SC đã cắt chỉ còn các chữ dùng tới
+/// (~165 KiB, SIL OFL 1.1 — `assets/fonts/OFL-NotoSansCJK.txt`; tạo bằng `tools/subset_cjk.py`).
+const CJK: &[u8] = include_bytes!("../../../assets/fonts/CJK-subset.otf");
 
-/// Roboto / Roboto Mono đứng đầu; phông mặc định của egui giữ lại phía sau để vẽ ký tự
-/// Roboto không có (biểu tượng, emoji).
+/// Roboto / Roboto Mono đứng đầu, rồi phông CJK; phông mặc định của egui giữ lại phía sau để
+/// vẽ ký tự còn thiếu (biểu tượng, emoji).
 fn fonts() -> FontDefinitions {
     let mut f = FontDefinitions::default();
+    f.font_data
+        .insert("CJK".into(), Arc::new(FontData::from_static(CJK)));
     for (name, family, bytes) in [
         ("Roboto", FontFamily::Proportional, ROBOTO),
         ("Roboto Mono", FontFamily::Monospace, ROBOTO_MONO),
     ] {
         f.font_data
             .insert(name.into(), Arc::new(FontData::from_static(bytes)));
-        f.families.entry(family).or_default().insert(0, name.into());
+        let list = f.families.entry(family).or_default();
+        list.insert(0, name.into());
+        list.insert(1, "CJK".into());
     }
     f
 }
@@ -156,13 +163,43 @@ mod tests {
         ctx.set_fonts(only);
         let mut out = ctx.run_ui(egui::RawInput::default(), |_| {});
         out.textures_delta.clear();
-        let text = "Nguyễn Thị Hương — dư nợ 1.200.000 ₫, nhóm nợ 5, Đắk Lắk, Ưu tiên";
+        let text = "Nguyễn Thị Hương — số dư 1.200.000 ₫, Đắk Lắk, Ưu tiên";
         let ok = ctx.fonts_mut(|fonts| {
             [FontFamily::Proportional, FontFamily::Monospace]
                 .into_iter()
                 .all(|family| fonts.has_glyphs(&egui::FontId::new(14.0, family), text))
         });
         assert!(ok);
+    }
+
+    #[test]
+    fn every_translation_has_glyphs_in_roboto_or_cjk_subset() {
+        // Chỉ giữ Roboto + phông CJK đã cắt: thiếu glyph nghĩa là phải chạy lại tools/subset_cjk.py.
+        let mut only = fonts();
+        for list in only.families.values_mut() {
+            list.truncate(2);
+        }
+        let ctx = egui::Context::default();
+        ctx.set_fonts(only);
+        let mut out = ctx.run_ui(egui::RawInput::default(), |_| {});
+        out.textures_delta.clear();
+        let names = jv_core::i18n::Lang::ALL.map(|l| l.native_name());
+        let texts = jv_core::i18n::catalog()
+            .iter()
+            .flatten()
+            .chain(names.iter());
+        let missing: Vec<&str> = ctx.fonts_mut(|fonts| {
+            texts
+                .copied()
+                .filter(|text| {
+                    // ☕ do phông emoji mặc định của egui vẽ; xuống dòng không cần glyph.
+                    let drawn: String = text.chars().filter(|&c| c != '☕' && c != '\n').collect();
+                    let id = egui::FontId::new(14.0, FontFamily::Proportional);
+                    !fonts.has_glyphs(&id, &drawn)
+                })
+                .collect()
+        });
+        assert!(missing.is_empty(), "thiếu glyph: {missing:?}");
     }
 
     #[test]

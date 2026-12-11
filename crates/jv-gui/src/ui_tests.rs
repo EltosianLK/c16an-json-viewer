@@ -152,7 +152,7 @@ fn search_reveals_match_and_f3_finds_next() {
 
 #[test]
 fn quoted_search_matches_whole_value_only() {
-    let s = r#"{"a":{"ma":"KH00012"},"b":[{"ma":"KH0001"},{"du_no":3000},{"du_no":300}]}"#;
+    let s = r#"{"a":{"ma":"KH00012"},"b":[{"ma":"KH0001"},{"so_du":3000},{"so_du":300}]}"#;
     let mut h = Harness::with_json(s);
     h.app.search.query = "\"KH0001\"".into();
     h.press(Key::F3, Modifiers::NONE);
@@ -166,7 +166,7 @@ fn quoted_search_matches_whole_value_only() {
     h.app.search.query = "\"300\"".into();
     h.press(Key::F3, Modifiers::NONE);
     h.run_until(|a| a.search.job.is_none());
-    assert_eq!(h.selected_path(), "$.b[2].du_no", "bỏ qua 3000");
+    assert_eq!(h.selected_path(), "$.b[2].so_du", "bỏ qua 3000");
     h.app.search.query = "KH0001".into();
     h.press(Key::F3, Modifiers::NONE);
     h.run_until(|a| a.search.job.is_none());
@@ -594,7 +594,7 @@ fn tool_commands_need_an_open_document() {
 #[test]
 fn zip_command_writes_zip_next_to_file_with_original_name() {
     let dir = tempfile::tempdir().unwrap();
-    let input = dir.path().join("dư nợ.json");
+    let input = dir.path().join("báo cáo.json");
     std::fs::write(&input, br#"{"a": [1, 2, 3]}"#).unwrap();
     let mut h = Harness::empty();
     h.app.open(input.clone(), || {});
@@ -602,13 +602,13 @@ fn zip_command_writes_zip_next_to_file_with_original_name() {
     let ctx = h.ctx.clone();
     h.app.run(crate::command::Command::Zip, &ctx);
     h.run_until(|a| a.tool.is_none());
-    let out = dir.path().join("dư nợ.zip");
+    let out = dir.path().join("báo cáo.zip");
     let zip = std::fs::read(&out).expect("đã tạo file .zip");
     assert_eq!(&zip[..4], b"PK\x03\x04");
-    let name = "dư nợ.json".as_bytes();
+    let name = "báo cáo.json".as_bytes();
     assert_eq!(&zip[30..30 + name.len()], name, "giữ tên file gốc");
     assert!(
-        h.app.status.text.contains("Đã nén thành dư nợ.zip"),
+        h.app.status.text.contains("Đã nén thành báo cáo.zip"),
         "{}",
         h.app.status.text
     );
@@ -980,4 +980,36 @@ fn stats_profile_selected_array_or_open_table() {
     assert_eq!(path, "$.a");
     h.app.forget_offsets();
     assert!(h.app.stats.is_none());
+}
+
+#[test]
+fn language_switch_translates_ui_and_background_jobs_and_is_saved() {
+    use jv_core::i18n::Lang;
+    let dir = tempfile::tempdir().unwrap();
+    let settings = dir.path().join("cfg").join("settings.txt");
+    let mut h = Harness::with_json(r#"[{"a":1},2]"#);
+    h.app.settings = Some(settings.clone());
+    let ctx = h.ctx.clone();
+    h.app.run(crate::command::Command::SetLang(Lang::En), &ctx);
+    assert_eq!(crate::settings::load_lang(&settings), Some(Lang::En));
+    h.frame(vec![]);
+    h.app.copy_path(&ctx);
+    assert_eq!(h.app.status.text, "Copied path: $");
+
+    // Bảng dựng ở luồng nền; CSV ghi ở luồng nền: cột "(giá trị)" theo ngôn ngữ giao diện.
+    h.press(Key::T, Modifiers::COMMAND);
+    h.run_until(|a| a.table.as_ref().is_some_and(|t| t.table.is_some()));
+    assert_eq!(h.app.status.text, "Table $ · 2 rows × 2 columns");
+    let table = h.app.table.as_ref().unwrap().table.clone().unwrap();
+    let out = dir.path().join("t.csv");
+    h.app.start_tool(Task::Csv(out.clone(), table), || {});
+    h.run_until(|a| a.tool.is_none());
+    let csv = std::fs::read_to_string(&out).unwrap();
+    assert!(csv.starts_with("\u{FEFF}a,(value)\r\n"), "{csv}");
+
+    h.app.run(crate::command::Command::SetLang(Lang::Ko), &ctx);
+    h.frame(vec![]);
+    h.app.copy_path(&ctx);
+    assert_eq!(h.app.status.text, "경로를 복사했습니다: $");
+    assert_eq!(crate::settings::load_lang(&settings), Some(Lang::Ko));
 }

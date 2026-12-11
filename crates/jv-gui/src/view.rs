@@ -14,6 +14,9 @@ use crate::edit::EditKind;
 use crate::job::Job;
 use crate::results::Results;
 use crate::theme::{Palette, ACCENT};
+use jv_core::i18n::t;
+#[allow(unused_imports)]
+use jv_core::tr;
 
 /// Độ thụt mỗi cấp (px).
 const INDENT: f32 = 16.0;
@@ -39,6 +42,7 @@ impl eframe::App for JvApp {
 impl JvApp {
     /// Vẽ một frame (không cần `eframe::Frame` → chạy được headless trong test).
     pub fn draw(&mut self, ui: &mut Ui) {
+        jv_core::i18n::set_lang(self.lang);
         let ctx = ui.ctx().clone();
         let pal = Palette::of(ctx.theme());
         self.poll_jobs();
@@ -114,8 +118,9 @@ impl JvApp {
             ui.separator();
             if let Some(doc) = &self.doc {
                 let mark = if doc.is_dirty() { "● " } else { "" };
-                let info = format!(
-                    "{mark}{} · {} · {} container",
+                let info = tr!(
+                    "{0}{1} · {2} · {3} container",
+                    mark,
                     file_name(doc.path()),
                     human_size(doc.len()),
                     group_digits(doc.container_count() as u64)
@@ -133,30 +138,30 @@ impl JvApp {
         let ctx = ui.ctx().clone();
         let can_search = Command::FindNext.enabled(self);
         let all = ui
-            .add_enabled(can_search, Button::new("Tìm tất cả"))
-            .on_hover_text("Ctrl+Shift+F — liệt kê mọi kết quả (đường dẫn, dòng) vào bảng dưới cây")
+            .add_enabled(can_search, Button::new(t("Tìm tất cả")))
+            .on_hover_text(t(
+                "Ctrl+Shift+F — liệt kê mọi kết quả (đường dẫn, dòng) vào bảng dưới cây",
+            ))
             .clicked();
         let next = ui
-            .add_enabled(can_search, Button::new("Tìm tiếp"))
-            .on_hover_text(
-                "F3 — tìm tiếp, hết file thì quay về đầu.\n\
+            .add_enabled(can_search, Button::new(t("Tìm tiếp")))
+            .on_hover_text(t("F3 — tìm tiếp, hết file thì quay về đầu.\n\
                  Gõ trong ngoặc kép, ví dụ \"KH00001\", để chỉ tìm khoá hoặc giá trị đúng bằng \
-                 KH00001 (không khớp KH000012).",
-            )
+                 KH00001 (không khớp KH000012)."))
             .clicked();
         ui.toggle_value(&mut self.search.match_case, "Aa")
             .on_hover_text(
-                "Phân biệt hoa thường (Alt+C). Mặc định tắt: \"hà nội\" khớp cả \"HÀ NỘI\", \"Hà Nội\".",
+                t("Phân biệt hoa thường (Alt+C). Mặc định tắt: \"hà nội\" khớp cả \"HÀ NỘI\", \"Hà Nội\"."),
             );
-        ui.toggle_value(&mut self.search.ignore_accents, "Bỏ dấu")
+        ui.toggle_value(&mut self.search.ignore_accents, t("Bỏ dấu"))
             .on_hover_text(
-                "Không phân biệt dấu tiếng Việt (Alt+D): \"ha noi\" khớp \"Hà Nội\", \"d\" khớp \"đ\"; \
-                 đúng cả chữ dựng sẵn lẫn tổ hợp (NFC/NFD).",
+                t("Không phân biệt dấu tiếng Việt (Alt+D): \"ha noi\" khớp \"Hà Nội\", \"d\" khớp \"đ\"; \
+                 đúng cả chữ dựng sẵn lẫn tổ hợp (NFC/NFD)."),
             );
         let edit = ui.add_enabled(
             self.doc.is_some(),
             TextEdit::singleline(&mut self.search.query)
-                .hint_text("Tìm trong file… (Ctrl+F) — \"…\" khớp chính xác")
+                .hint_text(t("Tìm trong file… (Ctrl+F) — \"…\" khớp chính xác"))
                 .desired_width(320.0),
         );
         if std::mem::take(&mut self.focus_search) {
@@ -199,7 +204,7 @@ impl JvApp {
     fn status_bar(&mut self, ui: &mut Ui, pal: &Palette) {
         ui.horizontal(|ui| {
             let rows = self.doc.as_mut().map(|d| d.rows().len());
-            let right = rows.map(|n| format!("{} dòng", group_digits(n as u64)));
+            let right = rows.map(|n| tr!("{0} dòng", group_digits(n as u64)));
             let reserve = if right.is_some() { 120.0 } else { 0.0 };
             let width = (ui.available_width() - reserve).max(0.0);
             let mut text = RichText::new(&self.status.text);
@@ -260,7 +265,7 @@ impl JvApp {
             }
         }
         if let Some(e) = error {
-            self.set_status(&format!("Lỗi: {e}"), true);
+            self.set_status(&tr!("Lỗi: {0}", e), true);
         }
     }
 
@@ -272,10 +277,10 @@ impl JvApp {
             (Some(raw), RowKind::Value(kind)) => {
                 format!("{} · {}", kind_name(kind), human_size(raw.len() as u64))
             }
-            _ => format!("Nhóm dải {}", row.label),
+            _ => tr!("Nhóm dải {0}", row.label),
         };
         ui.add_space(4.0);
-        section(ui, pal, "ĐƯỜNG DẪN");
+        section(ui, pal, t("ĐƯỜNG DẪN"));
         ui.add(Label::new(RichText::new(doc.selected_path()).monospace()).wrap());
         ui.label(RichText::new(info).color(pal.muted));
         ui.add_space(4.0);
@@ -283,22 +288,24 @@ impl JvApp {
         let (copy_path, copy_value, table, stats) = ui
             .horizontal(|ui| {
                 let path = ui
-                    .button("Copy đường dẫn")
+                    .button(t("Copy đường dẫn"))
                     .on_hover_text("Ctrl+C")
                     .clicked();
                 let value = ui
-                    .add_enabled(has_value, Button::new("Copy giá trị"))
+                    .add_enabled(has_value, Button::new(t("Copy giá trị")))
                     .clicked();
                 let table = is_array
                     && self.table.is_none()
                     && ui
-                        .button("Xem dạng bảng")
-                        .on_hover_text("Ctrl+T — mỗi phần tử một dòng, xuất được CSV")
+                        .button(t("Xem dạng bảng"))
+                        .on_hover_text(t("Ctrl+T — mỗi phần tử một dòng, xuất được CSV"))
                         .clicked();
                 let stats = is_array
                     && ui
-                        .button("Thống kê")
-                        .on_hover_text("Đếm có / thiếu / kiểu / giá trị phổ biến của từng trường")
+                        .button(t("Thống kê"))
+                        .on_hover_text(t(
+                            "Đếm có / thiếu / kiểu / giá trị phổ biến của từng trường",
+                        ))
                         .clicked();
                 (path, value, table, stats)
             })
@@ -307,7 +314,7 @@ impl JvApp {
         let Some(doc) = self.doc.as_mut() else { return };
         ui.add_space(4.0);
         ui.separator();
-        section(ui, pal, "GIÁ TRỊ");
+        section(ui, pal, t("GIÁ TRỊ"));
         match doc.detail() {
             Some(detail) => {
                 if let Some(note) = &detail.note {
@@ -316,7 +323,7 @@ impl JvApp {
                 show_detail_text(ui, pal, &detail.text);
             }
             None => {
-                let hint = "Nhóm dải chỉ gom các phần tử để duyệt nhanh — bung ra rồi chọn một phần tử để xem giá trị.";
+                let hint = t("Nhóm dải chỉ gom các phần tử để duyệt nhanh — bung ra rồi chọn một phần tử để xem giá trị.");
                 ui.label(RichText::new(hint).color(pal.muted));
             }
         }
@@ -341,22 +348,30 @@ impl JvApp {
     /// Hàng nút sửa của panel chi tiết; trả lệnh được bấm.
     fn edit_buttons(&self, ui: &mut Ui) -> Option<Command> {
         let buttons = [
-            (Command::Edit(EditKind::Value), "Sửa", "Sửa giá trị (F2)"),
-            (Command::Edit(EditKind::Key), "Đổi tên khoá", "Đổi tên khoá"),
+            (
+                Command::Edit(EditKind::Value),
+                t("Sửa"),
+                t("Sửa giá trị (F2)"),
+            ),
+            (
+                Command::Edit(EditKind::Key),
+                t("Đổi tên khoá"),
+                t("Đổi tên khoá"),
+            ),
             (
                 Command::Edit(EditKind::InsertAfter),
-                "Thêm sau",
-                "Thêm phần tử phía sau (Insert)",
+                t("Thêm sau"),
+                t("Thêm phần tử phía sau (Insert)"),
             ),
             (
                 Command::Edit(EditKind::Append),
-                "Thêm vào cuối",
-                "Thêm phần tử vào cuối object/mảng này",
+                t("Thêm vào cuối"),
+                t("Thêm phần tử vào cuối object/mảng này"),
             ),
             (
                 Command::Delete,
-                "Xoá",
-                "Xoá (Delete) — hoàn tác bằng Ctrl+Z",
+                t("Xoá"),
+                t("Xoá (Delete) — hoàn tác bằng Ctrl+Z"),
             ),
         ];
         let mut picked = None;
@@ -395,7 +410,7 @@ fn progress_row<T>(ui: &mut Ui, job: &Job<T>) -> bool {
                 .fill(ACCENT.gamma_multiply(0.7))
                 .desired_width(ui.available_width() - 70.0),
         );
-        ui.button("Huỷ").clicked()
+        ui.button(t("Huỷ")).clicked()
     })
     .inner
 }
@@ -472,8 +487,8 @@ fn plain(text: RichText) -> Label {
 fn show_detail_text(ui: &mut Ui, pal: &Palette, text: &str) {
     let shown = &text[..text.floor_char_boundary(MAX_DETAIL_CHARS)];
     if shown.len() < text.len() {
-        let note = format!(
-            "Chỉ hiển thị {} đầu của bản pretty-print.",
+        let note = tr!(
+            "Chỉ hiển thị {0} đầu của bản pretty-print.",
             human_size(shown.len() as u64)
         );
         ui.label(RichText::new(note).color(pal.warn));
@@ -554,7 +569,7 @@ fn drop_overlay(ctx: &egui::Context) {
     painter.text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
-        "Thả file để mở",
+        t("Thả file để mở"),
         egui::FontId::proportional(24.0),
         Color32::WHITE,
     );

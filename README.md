@@ -2,6 +2,8 @@
 
 # c16an JSON Viewer — xem file JSON rất lớn (Rust)
 
+**Tiếng Việt** · [English](README.en.md) · [한국어](README.ko.md) · [中文](README.zh.md)
+
 Ứng dụng desktop xem file JSON từ 1 GB đến 50 GB, kèm công cụ dòng lệnh. Thiết kế:
 
 - File được **mmap**, không đọc toàn bộ vào RAM.
@@ -11,6 +13,7 @@
 - **Cuộn ảo hoá**: chỉ vẽ các dòng đang thấy.
 - **Tìm kiếm ở luồng nền**, tự bung tới đúng nút; **Tìm tất cả** liệt kê mọi kết quả (đường dẫn, dòng) vào bảng; copy đường dẫn JSONPath dùng được ngay với lệnh `get`.
 - **Một file chạy duy nhất `c16an-json-viewer`** cho cả giao diện và dòng lệnh.
+- **Ngôn ngữ giao diện**: Tiếng Việt, English, 한국어, 中文 (menu **Xem → Ngôn ngữ / Language**).
 
 ![Màn hình chào](docs/gui-man-hinh-chao.png)
 ![Điều hướng cây](docs/gui-dieu-huong.png)
@@ -21,8 +24,8 @@
 
 | Crate | Vai trò |
 |---|---|
-| `crates/jv-core` | Toàn bộ logic, không phụ thuộc GUI: `source` (mmap, BOM), `scan`, `index` (StructuralIndex), `navigator` (duyệt con + checkpoint), `tree` (TreeModel, nhóm dải, reveal), `path` (JSONPath), `preview`, `search`. |
-| `crates/jv-gui` | Binary `c16an-json-viewer`: không có lệnh → giao diện; `index`/`get`/`gen` → chế độ dòng lệnh. Lớp giao diện mỏng (eframe/egui): `job` (luồng nền), `document`, `app` (trạng thái), `command` (lệnh chung cho menu/phím tắt/nút), `theme` (màu c16an sáng/tối), `view` (bố cục, cây, chi tiết), `chrome` (menu, màn hình chào, bảng phím tắt). |
+| `crates/jv-core` | Toàn bộ logic, không phụ thuộc GUI: `source` (mmap, BOM), `scan`, `index` (StructuralIndex), `navigator` (duyệt con + checkpoint), `tree` (TreeModel, nhóm dải, reveal), `path` (JSONPath), `preview`, `search`, `i18n` (bản dịch). |
+| `crates/jv-gui` | Binary `c16an-json-viewer`: không có lệnh → giao diện; `index`/`get`/`gen` → chế độ dòng lệnh. Lớp giao diện mỏng (eframe/egui): `job` (luồng nền), `document`, `app` (trạng thái), `command` (lệnh chung cho menu/phím tắt/nút), `theme` (màu c16an sáng/tối), `view` (bố cục, cây, chi tiết), `chrome` (menu, màn hình chào, bảng phím tắt), `settings` (ngôn ngữ đã chọn). |
 | `crates/jv-cli` | Thư viện các lệnh `index`, `get`, `gen` (dùng chung) và binary `jv-cli` riêng cho dev/script. |
 
 Các quyết định thiết kế ghi trong [`DECISIONS.md`](DECISIONS.md); số đo hiệu năng ghi trong
@@ -81,6 +84,16 @@ kéo-thả file vào cửa sổ (khi kéo qua sẽ hiện khung "Thả file đ�
 mục, thanh tiến độ hiển thị %, MB/s và có nút huỷ; cửa sổ vẫn phản hồi bình thường. Nếu mở file mới
 khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 
+### Ngôn ngữ
+
+Giao diện có **Tiếng Việt, English, 한국어, 中文**. Chọn ở menu **Xem → Ngôn ngữ / Language** hoặc ô chọn trên
+màn hình chào; đổi xong có hiệu lực ngay và được ghi nhớ cho lần sau (`%APPDATA%\c16an-json-viewer\settings.txt`
+trên Windows, `~/.config/c16an-json-viewer/settings.txt` trên Linux). Dấu phân cách hàng nghìn là `.` với
+tiếng Việt và `,` với các ngôn ngữ khác. Chữ Hàn, chữ Hán dùng phông Noto Sans CJK (bản rút gọn) nhúng sẵn,
+không cần cài thêm phông.
+
+Dòng lệnh (`check`, `find`, `csv`…) luôn in thông báo bằng tiếng Việt.
+
 | Phím | Tác dụng |
 |---|---|
 | `↑` / `↓` | Chọn dòng trên / dưới |
@@ -109,7 +122,7 @@ Thanh menu:
 - **Tệp**: Mở file…, Lưu, Lưu thành…, Thoát.
 - **Sửa**: Hoàn tác, Làm lại, Sửa giá trị…, Đổi tên khoá…, Thêm phần tử phía sau…, Thêm phần tử
   vào cuối…, Xoá, Tìm…, Tìm tiếp, Tìm tất cả, Phân biệt hoa thường, Bỏ dấu, Copy đường dẫn, Copy giá trị.
-- **Xem**: Xem dạng bảng / Về dạng cây (`Ctrl+T`), Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ.
+- **Xem**: Xem dạng bảng / Về dạng cây (`Ctrl+T`), Thu gọn tất cả, giao diện tối/sáng (mặc định theo hệ điều hành), phóng to/thu nhỏ, Ngôn ngữ.
 - **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
   (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Xuất bảng ra CSV…, Thống kê trường của
   mảng, Nén thành file .zip.
@@ -145,8 +158,9 @@ trong cùng một giá trị chỉ tính một lần. Tối đa 10.000 kết qu�
 hẹp câu tìm" (ví dụ dùng ngoặc kép). **Copy danh sách** copy dạng TSV, dán thẳng vào Excel. Bảng tự đóng
 khi sửa dữ liệu hoặc mở file khác.
 
-Giao diện dùng phông **Roboto**, dữ liệu JSON dùng **Roboto Mono**. Cả hai được nhúng sẵn trong
-chương trình (không phụ thuộc phông cài trên máy) và hiển thị đủ dấu tiếng Việt.
+Giao diện dùng phông **Roboto**, dữ liệu JSON dùng **Roboto Mono**, chữ Hàn/Hán của giao diện dùng bản rút gọn
+**Noto Sans CJK**. Tất cả được nhúng sẵn trong chương trình (không phụ thuộc phông cài trên máy) và hiển
+thị đủ dấu tiếng Việt.
 
 Panel bên phải hiển thị đường dẫn, kiểu và kích thước của nút đang chọn. Giá trị ≤ 1 MB được
 pretty-print, giữ nguyên thứ tự khoá và cách viết số/chuỗi gốc; giá trị lớn hơn chỉ hiện 64 KB raw
@@ -223,7 +237,7 @@ panel bên phải, menu **Sửa** hoặc phím tắt (`F2`, `Insert`, `Delete`).
 ### Nén thành file .zip
 
 **Công cụ → Nén thành file .zip** nén file đang mở thành file `.zip` nằm cạnh file gốc, cùng tên
-nhưng đổi đuôi: `Dư nợ T12.json` → `Dư nợ T12.zip` (file đuôi khác thì thêm `.zip`: `a.txt` →
+nhưng đổi đuôi: `Báo cáo T12.json` → `Báo cáo T12.zip` (file đuôi khác thì thêm `.zip`: `a.txt` →
 `a.txt.zip`). Nếu file `.zip` đã có, chương trình hỏi trước khi ghi đè. Nếu file đang có thay đổi chưa
 lưu, cần lưu trước khi nén.
 
@@ -283,7 +297,7 @@ Ví dụ lỗi của `check`:
 ```text
 Lỗi: JSON không hợp lệ tại offset 96: số không được có chữ số 0 thừa ở đầu
   tại dòng 4, cột 29 (offset 96)
-  │     {"mã": "KH02", "dư nợ": 01}
+  │     {"mã": "KH02", "số dư": 01}
   │                             ^
 ```
 
@@ -336,6 +350,8 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 - **Chữ tiếng Việt dạng tổ hợp (NFD)**, tức chữ cái + dấu rời (hay gặp ở file tạo trên macOS), có
   thể hiển thị dấu ^, ˘ và móc của ơ/ư sai chỗ: phông Roboto không có các dấu rời này. Dữ liệu vẫn
   giữ nguyên; dạng thường gặp (dựng sẵn, NFC) hiển thị đầy đủ.
+- **Phông CJK là bản rút gọn**, chỉ có các chữ dùng trong bản dịch giao diện, nên chữ Hán, Nhật, Hàn *nằm trong dữ
+  liệu JSON* có thể hiện thành ô vuông. Dữ liệu vẫn giữ nguyên.
 - **Chỉ hỗ trợ UTF-8.** UTF-8 không hợp lệ trong chuỗi được hiển thị lossy (`�`), không gây lỗi
   khi xem; lệnh kiểm tra cấu trúc báo đó là lỗi.
 - **Định dạng đẹp file lồng rất sâu làm file phình lớn**: mỗi dòng thụt lề theo độ sâu, nên chuỗi
@@ -363,8 +379,8 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 - Mỗi lần push lên `main` hoặc mở pull request, GitHub Actions chạy `cargo fmt --check`, `clippy` và
   `cargo test` trên Linux và Windows (`.github/workflows/ci.yml`).
 - Phát hành: tạo tag dạng `v0.4.0` rồi push tag (`git tag v0.4.0 && git push origin v0.4.0`).
-  Workflow `release.yml` build bản Windows, đóng gói zip (exe, icon, README, LICENSE,
-  `packaging/HUONG_DAN.txt`) và đính vào trang Releases.
+  Workflow `release.yml` build bản Windows, đóng gói zip (exe, icon, README các ngôn ngữ, LICENSE,
+  hướng dẫn `HUONG_DAN.txt` / `GUIDE_EN.txt` / `GUIDE_KO.txt` / `GUIDE_ZH.txt`) và đính vào trang Releases.
 
 ## Ủng hộ tác giả
 
@@ -376,6 +392,7 @@ Nếu c16an JSON Viewer giúp ích cho bạn, mời tác giả một ly cafe ☕
 
 MIT — xem [`LICENSE`](LICENSE).
 
-Phông chữ nhúng trong ứng dụng: Roboto và Roboto Mono (© The Roboto Project Authors), giấy phép
-SIL Open Font License 1.1 — xem [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) (trong bản zip phát
-hành: `OFL-fonts.txt`).
+Phông chữ nhúng trong ứng dụng: Roboto và Roboto Mono (© The Roboto Project Authors), bản rút gọn Noto
+Sans CJK SC (© Adobe), giấy phép SIL Open Font License 1.1 — xem [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)
+và [`assets/fonts/OFL-NotoSansCJK.txt`](assets/fonts/OFL-NotoSansCJK.txt) (trong bản zip phát hành:
+`OFL-fonts.txt`, `OFL-NotoSansCJK.txt`).

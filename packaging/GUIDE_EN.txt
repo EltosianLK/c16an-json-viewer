@@ -1,0 +1,39 @@
+c16an JSON Viewer - Windows 64-bit build
+========================================
+
+Unzip this whole folder anywhere, e.g. D:\Tools\
+There is only ONE executable: c16an-json-viewer.exe (GUI + command line).
+
+1. GUI:
+   - Double-click c16an-json-viewer.exe -> click "Open file..." (Ctrl+O)
+     or drag a .json file onto the window.
+   - Or drop a .json file onto the c16an-json-viewer.exe icon.
+   - Interface language: menu View -> Language (Tieng Viet, English,
+     Korean, Chinese), or the drop-down on the welcome screen.
+     The choice is remembered. The command line always prints Vietnamese.
+   - Select an array and press Ctrl+T to view it as a table; export CSV for Excel.
+   - "Profile" button: present/missing/null counts, types and most common
+     values of every field.
+   (A black window may flash briefly on double-click - this is normal.)
+
+2. Command line (PowerShell / cmd, run inside this folder):
+   .\c16an-json-viewer.exe index "D:\data\file.json"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data[0]"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data" > result.json
+   .\c16an-json-viewer.exe find  "D:\data\file.json" "ha noi" -i -a   (ignore case and accents)
+   .\c16an-json-viewer.exe csv   "D:\data\file.json" "$.items" -o table.csv
+   .\c16an-json-viewer.exe stats "D:\data\file.json" "$.items" > profile.tsv
+   .\c16an-json-viewer.exe gen   test12g.json --size-mb 12288 --shape mixed
+   .\c16an-json-viewer.exe --help
+
+   Open the GUI from the command line:  .\c16an-json-viewer.exe "D:\data\file.json"
+
+Folder icon\: c16an logo (.ico, .svg, .png) - the icon is already embedded in the .exe.
+
+Requirements: Windows 10/11 64-bit, a graphics card with DirectX 12 or Vulkan.
+Nothing else to install.
+
+Note: Windows SmartScreen may warn because the file is not code-signed ->
+choose "More info" -> "Run anyway".
+
+Full documentation: README.en.md

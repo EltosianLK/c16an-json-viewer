@@ -14,6 +14,7 @@ mod document;
 mod edit;
 mod job;
 mod results;
+mod settings;
 mod stats_view;
 mod table_view;
 mod theme;
@@ -38,7 +39,7 @@ fn main() -> ExitCode {
     match run_gui(args.get(1).map(PathBuf::from)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("Lỗi giao diện: {e}");
+            eprintln!("{}", jv_core::tr!("Lỗi giao diện: {0}", e));
             ExitCode::FAILURE
         }
     }
@@ -46,6 +47,12 @@ fn main() -> ExitCode {
 
 /// Mở cửa sổ giao diện, mở luôn `initial` nếu có.
 fn run_gui(initial: Option<PathBuf>) -> eframe::Result {
+    let settings = settings::default_path();
+    let lang = settings
+        .as_deref()
+        .and_then(settings::load_lang)
+        .unwrap_or_default();
+    jv_core::i18n::set_lang(lang);
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_title(app::APP_NAME)
         .with_inner_size([1200.0, 760.0])
@@ -64,6 +71,8 @@ fn run_gui(initial: Option<PathBuf>) -> eframe::Result {
         Box::new(move |cc| {
             theme::install(&cc.egui_ctx);
             let mut app = JvApp::new(Config::default());
+            app.lang = lang;
+            app.settings = settings;
             if let Some(path) = initial {
                 let ctx = cc.egui_ctx.clone();
                 app.open(path, move || ctx.request_repaint());
