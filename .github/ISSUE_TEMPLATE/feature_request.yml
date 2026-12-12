@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest an idea (English or Tiếng Việt)
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: scale
+    attributes:
+      label: Large-file impact
+      description: How should this behave on a 10–50 GB file? (The viewer must never load the whole file into RAM.)
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

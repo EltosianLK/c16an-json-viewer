@@ -1,0 +1,69 @@
+name: Bug report
+description: Something doesn't work as expected (English or Tiếng Việt)
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Security problems** go to *Security → Report a vulnerability*, not here.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type
+      options:
+        - Wrong behaviour / crash
+        - Slow or freezes on large files
+        - Accessibility barrier
+        - Display / translation problem
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release version or commit hash
+      placeholder: v0.x.y
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options: [Windows 11, Windows 10, Linux, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where
+      options: [GUI, Command line]
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: File details
+      description: Size, rough structure (e.g. "8 GB, top-level array of 40M objects"), encoding/BOM, single line or pretty-printed. Please don't upload confidential data.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open file …
+        2. Search for …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / command output / screenshots
+      render: text
