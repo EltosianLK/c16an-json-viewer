@@ -92,7 +92,7 @@ impl JvApp {
                 self.welcome(ui, &pal);
             }
         });
-        self.shortcuts_window(&ctx);
+        self.help_window(&ctx);
         self.error_window(&ctx, &pal);
         self.editor_window(&ctx, &pal);
         drop_overlay(&ctx);

@@ -1,0 +1,35 @@
+c16an JSON Viewer — 快速指南
+
+只有一个可执行文件：c16an-json-viewer.exe（图形界面 + 命令行），无需安装。
+本指南、快捷键和许可证都在“帮助”菜单中。
+
+1. 图形界面
+   • 双击 c16an-json-viewer.exe → 点击“打开文件…”（Ctrl+O），或把 .json 文件拖到窗口中。
+   • 也可以把 .json 文件拖到 c16an-json-viewer.exe 图标上。
+   • 语言：菜单 视图 → 语言 / Language（Tiếng Việt、English、한국어、中文）。
+     选择会被保存。命令行始终以越南语输出。
+   • 搜索框：输入文字查找包含它的位置；用双引号 "…" 括起来则只查找完全匹配。
+     Aa 按钮（Alt+C）：区分大小写；忽略重音按钮（Alt+D）："ha noi" 匹配 "Hà Nội"。
+   • 选择一个数组后按 Ctrl+T 以表格查看；导出 CSV… 后用 Excel 打开。
+   • “统计”按钮：统计每个字段的存在 / 缺失 / null 数量、类型和常见值。
+   • F7：检查 JSON 结构，准确报告出错的行和列。
+   • F2 / Insert / Delete：编辑、插入、删除；Ctrl+Z 撤销；Ctrl+S 保存。
+   （双击时可能会有黑色窗口一闪而过——这是正常的。）
+
+2. 命令行（PowerShell / cmd，在 exe 所在文件夹中运行）
+   .\c16an-json-viewer.exe index "D:\data\file.json"
+   .\c16an-json-viewer.exe check "D:\data\file.json"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data[0]"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data" > result.json
+   .\c16an-json-viewer.exe find  "D:\data\file.json" "ha noi" -i -a   （不区分大小写、忽略重音）
+   .\c16an-json-viewer.exe csv   "D:\data\file.json" "$.items" -o table.csv
+   .\c16an-json-viewer.exe stats "D:\data\file.json" "$.items" > profile.tsv
+   .\c16an-json-viewer.exe zip   "D:\data\file.json"
+   .\c16an-json-viewer.exe --help
+
+   从命令行打开图形界面：.\c16an-json-viewer.exe "D:\data\file.json"
+
+系统要求：Windows 10/11 64 位，显卡支持 DirectX 12 或 Vulkan。
+
+注意：由于文件没有代码签名，Windows SmartScreen 可能会发出警告 →
+选择“更多信息” → “仍要运行”。

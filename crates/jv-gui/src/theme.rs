@@ -173,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn every_translation_has_glyphs_in_roboto_or_cjk_subset() {
+    fn every_translation_and_guide_has_glyphs_in_roboto_or_cjk_subset() {
         // Chỉ giữ Roboto + phông CJK đã cắt: thiếu glyph nghĩa là phải chạy lại tools/subset_cjk.py.
         let mut only = fonts();
         for list in only.families.values_mut() {
@@ -184,18 +184,22 @@ mod tests {
         let mut out = ctx.run_ui(egui::RawInput::default(), |_| {});
         out.textures_delta.clear();
         let names = jv_core::i18n::Lang::ALL.map(|l| l.native_name());
+        let guides = jv_core::i18n::Lang::ALL.map(crate::help::guide);
         let texts = jv_core::i18n::catalog()
             .iter()
             .flatten()
-            .chain(names.iter());
+            .chain(names.iter())
+            .chain(guides.iter());
         let missing: Vec<&str> = ctx.fonts_mut(|fonts| {
             texts
                 .copied()
                 .filter(|text| {
                     // ☕ do phông emoji mặc định của egui vẽ; xuống dòng không cần glyph.
                     let drawn: String = text.chars().filter(|&c| c != '☕' && c != '\n').collect();
-                    let id = egui::FontId::new(14.0, FontFamily::Proportional);
-                    !fonts.has_glyphs(&id, &drawn)
+                    // Hướng dẫn hiện bằng phông mono nên kiểm cả hai họ phông.
+                    [FontFamily::Proportional, FontFamily::Monospace]
+                        .into_iter()
+                        .any(|family| !fonts.has_glyphs(&egui::FontId::new(14.0, family), &drawn))
                 })
                 .collect()
         });

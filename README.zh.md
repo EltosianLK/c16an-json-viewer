@@ -34,8 +34,8 @@
 ## 下载
 
 仓库的 **Releases** 页面提供预编译的 Windows 64 位版本（无需安装）：
-- `c16an-json-viewer-…-win64.exe`：下载后直接运行。
-- `c16an-JSON-Viewer-…-win64.zip`：exe 附带说明、许可证和图标；解压后运行 `c16an-json-viewer.exe`。
+`c16an-JSON-Viewer-…-win64.zip` 中只有一个可独立运行的 `c16an-json-viewer.exe`。解压后直接运行；使用指南、
+许可证、图标和字体都已内置在 exe 中（菜单 **帮助**）。
 
 ## 构建
 
@@ -121,7 +121,7 @@ c16an-json-viewer [file.json]
 - **视图**：以表格查看 / 返回树视图（`Ctrl+T`）、全部折叠、深色/浅色主题（默认跟随系统）、放大/缩小、语言。
 - **工具**：检查 JSON 结构（`F7`）、导出紧凑格式（compact）…、以 2 空格、4 空格或 Tab 缩进导出美化格式
   （pretty）、将表格导出为 CSV…、数组字段统计、压缩为 .zip 文件。
-- **帮助**：快捷键、请作者喝杯咖啡（打开 MoMo 页面）。
+- **帮助**：使用指南（按界面语言显示）、快捷键、许可证、请作者喝杯咖啡（打开 MoMo 页面）。
 
 暂不可用的菜单项（例如尚未打开文件时）显示为灰色。
 
@@ -347,7 +347,8 @@ Lỗi: JSON không hợp lệ tại offset 96: số không được có chữ s�
 - 每次推送到 `main` 或创建拉取请求时，GitHub Actions 会在 Linux 和 Windows 上运行 `cargo fmt --check`、
   `clippy` 和 `cargo test`（`.github/workflows/ci.yml`）。
 - 发布：创建形如 `v0.4.0` 的标签并推送（`git tag v0.4.0 && git push origin v0.4.0`）。`release.yml` 工作流会
-  构建 Windows 版本，打包 zip（exe、图标、README、说明、LICENSE）并附加到 Releases 页面。
+  构建 Windows 版本，只把 exe 打包为 zip 并附加到 Releases 页面。
+  快速指南位于 `assets/guide/{vi,en,ko,zh}.txt`，构建时嵌入 exe。
 
 ## 支持作者
 
@@ -361,5 +362,4 @@ MIT —— 见 [`LICENSE`](LICENSE)。
 
 应用内置字体：Roboto 与 Roboto Mono（© The Roboto Project Authors），以及 Noto Sans CJK SC 子集（© Adobe），
 采用 SIL Open Font License 1.1 —— 见 [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) 和
-[`assets/fonts/OFL-NotoSansCJK.txt`](assets/fonts/OFL-NotoSansCJK.txt)（发布的 zip 中为 `OFL-fonts.txt`、
-`OFL-NotoSansCJK.txt`）。
+[`assets/fonts/OFL-NotoSansCJK.txt`](assets/fonts/OFL-NotoSansCJK.txt)（应用中 **帮助 → 许可证** 也可查看全文）。

@@ -12,6 +12,7 @@ mod command;
 mod console;
 mod document;
 mod edit;
+mod help;
 mod job;
 mod results;
 mod settings;

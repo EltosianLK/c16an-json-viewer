@@ -1,0 +1,5 @@
+# Văn bản nhúng vào exe (include_str!): giữ LF cả khi checkout trên Windows, để không lọt '\r'
+# vào cửa sổ Trợ giúp.
+assets/guide/*.txt text eol=lf
+assets/fonts/*.txt text eol=lf
+LICENSE text eol=lf

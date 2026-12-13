@@ -268,8 +268,8 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     88 KB), có đủ ký tự tiếng Việt dựng sẵn (NFC) và `₫` (test khẳng định không cần phông dự phòng);
     phông mặc định của egui giữ phía sau để vẽ biểu tượng/emoji. Giới hạn: bản gốc Roboto không có
     dấu rời U+0302, U+0306, U+031B nên tiếng Việt dạng tổ hợp (NFD) hiển thị dấu sai; chuẩn hoá sang
-    NFC khi hiển thị là hướng xử lý nếu gặp nhiều (chưa làm, YAGNI). Bản zip phát hành kèm
-    `OFL-fonts.txt` theo yêu cầu của giấy phép.
+    NFC khi hiển thị là hướng xử lý nếu gặp nhiều (chưa làm, YAGNI). Giấy phép OFL đi kèm
+    theo yêu cầu (từ mục 95: nhúng trong exe, xem ở Trợ giúp → Giấy phép).
 87. **Tìm chính xác bằng ngoặc kép (`"abc"`)**, theo thói quen của công cụ tìm kiếm, thay cho thêm ô
     tuỳ chọn: không đổi giao diện, gõ thường vẫn tìm chuỗi con như cũ. Cách làm: dùng lại bộ tìm byte
     nhanh (`memmem`) để lấy ứng viên, lọc bằng byte hai bên (`"…"` cho chuỗi/khoá, dấu phân cách cho
@@ -368,5 +368,15 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
       `~/.config/c16an-json-viewer/`; lỗi ghi chỉ báo ở dòng trạng thái. Dấu phân cách hàng nghìn
       theo ngôn ngữ (`.` tiếng Việt, `,` còn lại). Chọn ở **Xem → Ngôn ngữ / Language** (nhãn luôn
       kèm "Language" để người không đọc được ngôn ngữ hiện tại vẫn tìm thấy) và ô chọn ở màn hình chào.
-    - Tài liệu: `README.en.md`, `README.ko.md`, `README.zh.md`; gói zip kèm `GUIDE_EN/KO/ZH.txt`
-      và giấy phép OFL của Noto Sans CJK.
+    - Tài liệu: `README.en.md`, `README.ko.md`, `README.zh.md`; hướng dẫn nhanh bốn thứ tiếng
+      (mục 95).
+95. **Bản phát hành chỉ là một zip chứa đúng một file exe chạy độc lập.** Trước đây zip có thư mục
+    kèm README, hướng dẫn, giấy phép, icon, và còn đăng thêm một exe rời — hai thứ để tải, dễ lạc
+    file khi chép đi. Giờ mọi thứ nhúng vào exe: icon và phông (đã có), hướng dẫn nhanh theo ngôn
+    ngữ (`assets/guide/{vi,en,ko,zh}.txt`, `include_str!`) và toàn văn giấy phép MIT + SIL OFL của
+    Roboto / Noto Sans CJK, xem ở **Trợ giúp → Hướng dẫn sử dụng / Phím tắt / Giấy phép** (một cửa
+    sổ, `HelpPage`). OFL cho phép kèm giấy phép "trong chương trình" miễn người dùng xem được dễ
+    dàng, nên không cần file rời. README không đưa vào exe: dài, viết cho người phát triển, đã có
+    trên GitHub. Hướng dẫn hiện bằng phông mono nên bản rút gọn CJK được cắt lại cả theo chữ của
+    hướng dẫn (686 ký tự, 181 KiB); test glyph kiểm cả hướng dẫn. Dòng lệnh không có lệnh xem giấy
+    phép (YAGNI).

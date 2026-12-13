@@ -1,6 +1,6 @@
 """Cắt font Noto Sans CJK SC chỉ còn các chữ Hàn / Trung dùng trong bảng dịch giao diện.
 
-Chạy lại mỗi khi sửa `crates/jv-core/src/i18n/catalog.rs` (test `theme::tests` báo thiếu glyph):
+Chạy lại mỗi khi sửa `crates/jv-core/src/i18n/catalog.rs` hoặc `assets/guide/*.txt` (test `theme::tests` báo thiếu glyph):
 
     pip install fonttools
     python3 tools/subset_cjk.py /đường/dẫn/NotoSansCJK-Regular.ttc
@@ -21,9 +21,11 @@ FAMILY = "c16an CJK subset"
 
 
 def wanted_chars():
-    """Ký tự trong bảng dịch + tên ngôn ngữ mà Roboto (font chính) không có."""
+    """Ký tự trong bảng dịch, tên ngôn ngữ và hướng dẫn nhúng mà Roboto (font chính) không có."""
     text = (ROOT / "crates/jv-core/src/i18n/catalog.rs").read_text(encoding="utf-8")
     text += (ROOT / "crates/jv-core/src/i18n.rs").read_text(encoding="utf-8")
+    for guide in sorted((ROOT / "assets/guide").glob("*.txt")):
+        text += guide.read_text(encoding="utf-8")
     covered = set()
     for name in ["Roboto-Regular.ttf", "RobotoMono-Regular.ttf"]:
         font = TTFont(ROOT / "assets/fonts" / name)

@@ -5,6 +5,7 @@ use jv_core::format::Style;
 
 use crate::app::{JvApp, DONATE_URL};
 use crate::edit::EditKind;
+use crate::help::HelpPage;
 use crate::tools::Task;
 use jv_core::i18n::{k, t, Lang};
 #[allow(unused_imports)]
@@ -67,8 +68,8 @@ pub enum Command {
     ZoomOut,
     /// Cỡ giao diện mặc định.
     ZoomReset,
-    /// Hiện bảng phím tắt.
-    ShowShortcuts,
+    /// Mở một trang trợ giúp (hướng dẫn, phím tắt, giấy phép).
+    ShowHelp(HelpPage),
     /// Mở trang mời tác giả ly cafe (MoMo) trong trình duyệt.
     Donate,
     /// Đóng ứng dụng.
@@ -183,7 +184,7 @@ impl JvApp {
             Command::ZoomIn => gui_zoom::zoom_in(ctx),
             Command::ZoomOut => gui_zoom::zoom_out(ctx),
             Command::ZoomReset => ctx.set_zoom_factor(1.0),
-            Command::ShowShortcuts => self.show_shortcuts = true,
+            Command::ShowHelp(page) => self.help = Some(page),
             Command::Donate => {
                 ctx.open_url(egui::OpenUrl::new_tab(DONATE_URL));
                 self.set_status(

@@ -35,9 +35,8 @@ Design decisions are recorded in [`DECISIONS.md`](DECISIONS.md); performance mea
 ## Download
 
 Prebuilt Windows 64-bit builds are on the repo's **Releases** page (no installation needed):
-- `c16an-json-viewer-…-win64.exe`: download and run.
-- `c16an-JSON-Viewer-…-win64.zip`: the exe with guides, licences and icons; unzip and run
-  `c16an-json-viewer.exe`.
+`c16an-JSON-Viewer-…-win64.zip` contains a single standalone `c16an-json-viewer.exe`. Unzip and run it;
+the guide, licences, icon and fonts are all embedded in the exe (menu **Help**).
 
 ## Build
 
@@ -128,7 +127,8 @@ Menu bar:
   default), zoom in/out, Language.
 - **Tools**: Validate JSON structure (`F7`), Export compact…, Export pretty with 2-space, 4-space or Tab
   indentation, Export table to CSV…, Profile array fields, Compress to .zip.
-- **Help**: keyboard shortcuts, buy the author a coffee (opens the MoMo page).
+- **Help**: User guide (in the interface language), Keyboard shortcuts, Licenses, buy the author a
+  coffee (opens the MoMo page).
 
 Items that are not available yet, for example before a file is opened, are greyed out.
 
@@ -390,8 +390,8 @@ always produces paths of the form `$.a['x y'][3]`.
 - Every push to `main` or pull request runs `cargo fmt --check`, `clippy` and `cargo test` on Linux and
   Windows with GitHub Actions (`.github/workflows/ci.yml`).
 - Release: create a tag like `v0.4.0` and push it (`git tag v0.4.0 && git push origin v0.4.0`). The
-  `release.yml` workflow builds the Windows version, packages a zip (exe, icons, READMEs, guides,
-  LICENSE) and attaches it to the Releases page.
+  `release.yml` workflow builds the Windows version, zips the exe alone and attaches it to the
+  Releases page. The quick guides live in `assets/guide/{vi,en,ko,zh}.txt` and are embedded at build time.
 
 ## Support the author
 
@@ -406,5 +406,5 @@ MIT — see [`LICENSE`](LICENSE).
 Fonts embedded in the app: Roboto and Roboto Mono (© The Roboto Project Authors) and a subset of Noto
 Sans CJK SC (© Adobe), SIL Open Font License 1.1 — see
 [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) and
-[`assets/fonts/OFL-NotoSansCJK.txt`](assets/fonts/OFL-NotoSansCJK.txt) (in the release zip:
-`OFL-fonts.txt`, `OFL-NotoSansCJK.txt`).
+[`assets/fonts/OFL-NotoSansCJK.txt`](assets/fonts/OFL-NotoSansCJK.txt) (the full texts are also
+shown in the app: **Help → Licenses**).

@@ -1,0 +1,35 @@
+c16an JSON Viewer — hướng dẫn nhanh
+
+Chỉ có MỘT file chạy: c16an-json-viewer.exe (giao diện + dòng lệnh), không cần cài đặt.
+Hướng dẫn, phím tắt và giấy phép đều nằm sẵn trong menu Trợ giúp.
+
+1. Giao diện
+   • Nhấp đúp c16an-json-viewer.exe → bấm "Mở file…" (Ctrl+O), hoặc kéo-thả file .json vào cửa sổ.
+   • Hoặc kéo file .json thả lên biểu tượng c16an-json-viewer.exe.
+   • Đổi ngôn ngữ: menu Xem → Ngôn ngữ / Language (Tiếng Việt, English, 한국어, 中文).
+     Lựa chọn được ghi nhớ. Dòng lệnh luôn in tiếng Việt.
+   • Ô tìm kiếm: gõ chữ để tìm chỗ chứa; đặt trong ngoặc kép "…" để khớp chính xác.
+     Nút Aa (Alt+C): phân biệt hoa thường; nút Bỏ dấu (Alt+D): "ha noi" khớp "Hà Nội".
+   • Chọn một mảng (array) rồi bấm Ctrl+T để xem dạng bảng; Xuất CSV… để mở bằng Excel.
+   • Nút "Thống kê": đếm có / thiếu / null, kiểu, giá trị phổ biến của từng trường.
+   • F7: kiểm tra cấu trúc JSON, báo đúng dòng, cột lỗi.
+   • F2 / Insert / Delete: sửa, thêm, xoá; Ctrl+Z hoàn tác; Ctrl+S lưu.
+   (Khi nhấp đúp có thể thấy một cửa sổ đen chớp rất nhanh rồi tắt — bình thường.)
+
+2. Dòng lệnh (PowerShell / cmd, trong thư mục chứa file exe)
+   .\c16an-json-viewer.exe index "D:\dữ liệu\file.json"
+   .\c16an-json-viewer.exe check "D:\dữ liệu\file.json"
+   .\c16an-json-viewer.exe get   "D:\dữ liệu\file.json" "$.data[0]"
+   .\c16an-json-viewer.exe get   "D:\dữ liệu\file.json" "$.data" > ket_qua.json
+   .\c16an-json-viewer.exe find  "D:\dữ liệu\file.json" "ha noi" -i -a   (không phân biệt hoa thường, bỏ dấu)
+   .\c16an-json-viewer.exe csv   "D:\dữ liệu\file.json" "$.items" -o bang.csv
+   .\c16an-json-viewer.exe stats "D:\dữ liệu\file.json" "$.items" > thong_ke.tsv
+   .\c16an-json-viewer.exe zip   "D:\dữ liệu\file.json"
+   .\c16an-json-viewer.exe --help
+
+   Mở giao diện từ dòng lệnh:  .\c16an-json-viewer.exe "D:\dữ liệu\file.json"
+
+Yêu cầu: Windows 10/11 64-bit, card đồ hoạ hỗ trợ DirectX 12 hoặc Vulkan.
+
+Lưu ý: Windows SmartScreen có thể cảnh báo vì file chưa ký số → chọn
+"More info" → "Run anyway".

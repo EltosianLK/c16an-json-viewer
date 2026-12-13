@@ -1,0 +1,35 @@
+c16an JSON Viewer — 빠른 안내
+
+실행 파일은 하나뿐입니다: c16an-json-viewer.exe (GUI + 명령줄), 설치할 필요가 없습니다.
+이 안내, 단축키, 라이선스는 모두 도움말 메뉴에 있습니다.
+
+1. GUI
+   • c16an-json-viewer.exe를 더블클릭 → "파일 열기…" 클릭 (Ctrl+O), 또는 .json 파일을 창으로 끌어다 놓기.
+   • 또는 .json 파일을 c16an-json-viewer.exe 아이콘 위에 놓기.
+   • 언어: 메뉴 보기 → 언어 / Language (Tiếng Việt, English, 한국어, 中文).
+     선택은 저장됩니다. 명령줄은 항상 베트남어로 출력합니다.
+   • 검색 상자: 텍스트를 입력하면 포함된 곳을 찾고, 큰따옴표 "…"로 감싸면 정확히 일치하는 것만 찾습니다.
+     Aa 버튼 (Alt+C): 대소문자 구분; 악센트 무시 버튼 (Alt+D): "ha noi"가 "Hà Nội"와 일치.
+   • 배열을 선택하고 Ctrl+T를 누르면 표로 보기; CSV 내보내기…로 Excel에서 열기.
+   • "통계" 버튼: 필드별 있음 / 없음 / null 개수, 유형, 자주 나오는 값.
+   • F7: JSON 구조 검사, 오류 행과 열을 정확히 표시.
+   • F2 / Insert / Delete: 편집, 추가, 삭제; Ctrl+Z 실행 취소; Ctrl+S 저장.
+   (더블클릭 시 검은 창이 잠깐 깜박일 수 있습니다 — 정상입니다.)
+
+2. 명령줄 (PowerShell / cmd, exe가 있는 폴더에서 실행)
+   .\c16an-json-viewer.exe index "D:\data\file.json"
+   .\c16an-json-viewer.exe check "D:\data\file.json"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data[0]"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data" > result.json
+   .\c16an-json-viewer.exe find  "D:\data\file.json" "ha noi" -i -a   (대소문자, 악센트 무시)
+   .\c16an-json-viewer.exe csv   "D:\data\file.json" "$.items" -o table.csv
+   .\c16an-json-viewer.exe stats "D:\data\file.json" "$.items" > profile.tsv
+   .\c16an-json-viewer.exe zip   "D:\data\file.json"
+   .\c16an-json-viewer.exe --help
+
+   명령줄에서 GUI 열기:  .\c16an-json-viewer.exe "D:\data\file.json"
+
+요구 사항: Windows 10/11 64비트, DirectX 12 또는 Vulkan을 지원하는 그래픽 카드.
+
+참고: 파일에 코드 서명이 없어 Windows SmartScreen이 경고할 수 있습니다 →
+"추가 정보" → "실행"을 선택하세요.

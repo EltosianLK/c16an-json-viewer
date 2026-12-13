@@ -406,12 +406,35 @@ fn welcome_screen_offers_open_and_shortcuts() {
     assert!(h.app.logo.is_some(), "màn hình chào nạp logo");
     assert!(!crate::command::Command::CopyPath.enabled(&h.app));
     assert!(!crate::command::Command::FindNext.enabled(&h.app));
-    h.app
-        .run(crate::command::Command::ShowShortcuts, &h.ctx.clone());
+    h.app.run(
+        crate::command::Command::ShowHelp(crate::help::HelpPage::Shortcuts),
+        &h.ctx.clone(),
+    );
     h.frame(vec![]);
-    assert!(h.app.show_shortcuts);
+    assert_eq!(h.app.help, Some(crate::help::HelpPage::Shortcuts));
     h.press(Key::Escape, Modifiers::NONE);
-    assert!(!h.app.show_shortcuts, "Esc đóng bảng phím tắt");
+    assert!(h.app.help.is_none(), "Esc đóng bảng phím tắt");
+}
+
+#[test]
+fn help_menu_shows_guide_and_licenses_embedded_in_the_exe() {
+    use crate::help::HelpPage;
+    let mut h = Harness::empty();
+    for page in [HelpPage::Guide, HelpPage::Licenses] {
+        h.app
+            .run(crate::command::Command::ShowHelp(page), &h.ctx.clone());
+        h.frame(vec![]);
+        h.frame(vec![]);
+        let rect = h
+            .ctx
+            .memory(|m| m.area_rect(egui::Id::unique("help-window")));
+        assert!(
+            rect.is_some_and(|r| r.height() > 100.0),
+            "{page:?}: {rect:?}"
+        );
+        h.press(Key::Escape, Modifiers::NONE);
+        assert!(h.app.help.is_none());
+    }
 }
 
 #[test]

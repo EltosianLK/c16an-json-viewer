@@ -1,0 +1,35 @@
+c16an JSON Viewer — quick guide
+
+There is only ONE executable: c16an-json-viewer.exe (GUI + command line); nothing to install.
+This guide, the keyboard shortcuts and the licences are all in the Help menu.
+
+1. GUI
+   • Double-click c16an-json-viewer.exe → click "Open file…" (Ctrl+O), or drag a .json file onto the window.
+   • Or drop a .json file onto the c16an-json-viewer.exe icon.
+   • Language: menu View → Language (Tiếng Việt, English, 한국어, 中文).
+     The choice is remembered. The command line always prints Vietnamese.
+   • Search box: type text to find where it occurs; put it in double quotes "…" for an exact match.
+     Button Aa (Alt+C): match case; button Ignore accents (Alt+D): "ha noi" matches "Hà Nội".
+   • Select an array and press Ctrl+T to view it as a table; Export CSV… to open it in Excel.
+   • "Profile" button: present / missing / null counts, types and most common values of every field.
+   • F7: validate the JSON structure, reporting the exact error line and column.
+   • F2 / Insert / Delete: edit, insert, delete; Ctrl+Z undo; Ctrl+S save.
+   (A black window may flash briefly on double-click — this is normal.)
+
+2. Command line (PowerShell / cmd, in the folder containing the exe)
+   .\c16an-json-viewer.exe index "D:\data\file.json"
+   .\c16an-json-viewer.exe check "D:\data\file.json"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data[0]"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data" > result.json
+   .\c16an-json-viewer.exe find  "D:\data\file.json" "ha noi" -i -a   (ignore case and accents)
+   .\c16an-json-viewer.exe csv   "D:\data\file.json" "$.items" -o table.csv
+   .\c16an-json-viewer.exe stats "D:\data\file.json" "$.items" > profile.tsv
+   .\c16an-json-viewer.exe zip   "D:\data\file.json"
+   .\c16an-json-viewer.exe --help
+
+   Open the GUI from the command line:  .\c16an-json-viewer.exe "D:\data\file.json"
+
+Requirements: Windows 10/11 64-bit, a graphics card with DirectX 12 or Vulkan.
+
+Note: Windows SmartScreen may warn because the file is not code-signed → choose
+"More info" → "Run anyway".

@@ -34,9 +34,8 @@ Các quyết định thiết kế ghi trong [`DECISIONS.md`](DECISIONS.md); số
 ## Tải về
 
 Bản Windows 64-bit dựng sẵn có ở trang **Releases** của repo (không cần cài đặt):
-- `c16an-json-viewer-…-win64.exe`: tải về chạy ngay.
-- `c16an-JSON-Viewer-…-win64.zip`: exe kèm hướng dẫn, giấy phép, biểu tượng; giải nén rồi chạy
-  `c16an-json-viewer.exe`.
+`c16an-JSON-Viewer-…-win64.zip`, bên trong chỉ có một file `c16an-json-viewer.exe` chạy độc lập. Giải nén
+rồi chạy; hướng dẫn, giấy phép, biểu tượng và phông chữ đều đã nhúng sẵn trong exe (menu **Trợ giúp**).
 
 ## Build
 
@@ -126,7 +125,8 @@ Thanh menu:
 - **Công cụ**: Kiểm tra cấu trúc JSON (`F7`), Xuất bản thu gọn (compact)…, Xuất bản định dạng đẹp
   (pretty) với thụt lề 2 dấu cách, 4 dấu cách hoặc Tab, Xuất bảng ra CSV…, Thống kê trường của
   mảng, Nén thành file .zip.
-- **Trợ giúp**: bảng phím tắt, mời tác giả ly cafe (mở trang MoMo).
+- **Trợ giúp**: Hướng dẫn sử dụng (theo ngôn ngữ giao diện), Phím tắt, Giấy phép, mời tác giả ly cafe
+  (mở trang MoMo).
 
 Mục nào chưa dùng được, ví dụ khi chưa mở file, sẽ bị làm xám.
 
@@ -379,8 +379,8 @@ Cú pháp đường dẫn: `$`, `.key` (định danh ASCII), `['key bất kỳ']
 - Mỗi lần push lên `main` hoặc mở pull request, GitHub Actions chạy `cargo fmt --check`, `clippy` và
   `cargo test` trên Linux và Windows (`.github/workflows/ci.yml`).
 - Phát hành: tạo tag dạng `v0.4.0` rồi push tag (`git tag v0.4.0 && git push origin v0.4.0`).
-  Workflow `release.yml` build bản Windows, đóng gói zip (exe, icon, README các ngôn ngữ, LICENSE,
-  hướng dẫn `HUONG_DAN.txt` / `GUIDE_EN.txt` / `GUIDE_KO.txt` / `GUIDE_ZH.txt`) và đính vào trang Releases.
+  Workflow `release.yml` build bản Windows, nén riêng file exe thành zip và đính vào trang Releases.
+  Hướng dẫn nhanh nằm ở `assets/guide/{vi,en,ko,zh}.txt`, được nhúng vào exe lúc build.
 
 ## Ủng hộ tác giả
 
@@ -394,5 +394,5 @@ MIT — xem [`LICENSE`](LICENSE).
 
 Phông chữ nhúng trong ứng dụng: Roboto và Roboto Mono (© The Roboto Project Authors), bản rút gọn Noto
 Sans CJK SC (© Adobe), giấy phép SIL Open Font License 1.1 — xem [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)
-và [`assets/fonts/OFL-NotoSansCJK.txt`](assets/fonts/OFL-NotoSansCJK.txt) (trong bản zip phát hành:
-`OFL-fonts.txt`, `OFL-NotoSansCJK.txt`).
+và [`assets/fonts/OFL-NotoSansCJK.txt`](assets/fonts/OFL-NotoSansCJK.txt) (toàn văn cũng xem được
+trong ứng dụng: **Trợ giúp → Giấy phép**).

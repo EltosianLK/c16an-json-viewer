@@ -6,6 +6,7 @@ use jv_core::format::{Indent, Style};
 use crate::app::{JvApp, APP_NAME};
 use crate::command::{Command, SHORTCUTS};
 use crate::edit::EditKind;
+use crate::help::{guide, HelpPage, LICENSES};
 
 use crate::theme::{load_logo, Palette, ACCENT, NAVY};
 use jv_core::i18n::{t, Lang};
@@ -63,7 +64,15 @@ impl JvApp {
             ui.menu_button(t("Xem"), |ui| self.view_menu(ui, &mut picked));
             ui.menu_button(t("Công cụ"), |ui| self.tools_menu(ui, &mut picked));
             ui.menu_button(t("Trợ giúp"), |ui| {
-                self.item(ui, Command::ShowShortcuts, t("Phím tắt"), "", &mut picked);
+                for page in [HelpPage::Guide, HelpPage::Shortcuts, HelpPage::Licenses] {
+                    self.item(
+                        ui,
+                        Command::ShowHelp(page),
+                        page_title(page),
+                        "",
+                        &mut picked,
+                    );
+                }
                 ui.separator();
                 self.item(
                     ui,
@@ -218,7 +227,7 @@ impl JvApp {
             );
             ui.add_space(4.0);
             if ui.link(t("Xem phím tắt")).clicked() {
-                picked = Some(Command::ShowShortcuts);
+                picked = Some(Command::ShowHelp(HelpPage::Shortcuts));
             }
             ui.add_space(12.0);
             egui::ComboBox::from_id_salt("welcome-lang")
@@ -232,33 +241,64 @@ impl JvApp {
         }
     }
 
-    /// Bảng phím tắt (đóng bằng nút × hoặc Esc).
-    pub fn shortcuts_window(&mut self, ctx: &egui::Context) {
-        if !self.show_shortcuts {
+    /// Cửa sổ Trợ giúp: hướng dẫn, phím tắt hoặc giấy phép (đóng bằng nút × hoặc Esc).
+    pub fn help_window(&mut self, ctx: &egui::Context) {
+        let Some(page) = self.help else {
             return;
-        }
+        };
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
-            self.show_shortcuts = false;
+            self.help = None;
             return;
         }
-        Window::new(t("Phím tắt"))
-            .open(&mut self.show_shortcuts)
+        let mut open = true;
+        let height = ctx.content_rect().height() * 0.7;
+        Window::new(page_title(page))
+            .id(egui::Id::unique("help-window"))
+            .open(&mut open)
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                Grid::new("shortcuts")
-                    .striped(true)
-                    .spacing([24.0, 6.0])
-                    .show(ui, |ui| {
-                        for (key, what) in SHORTCUTS {
-                            ui.label(RichText::new(t(key)).monospace().strong());
-                            ui.label(t(what));
-                            ui.end_row();
-                        }
-                    });
+            .show(ctx, |ui| match page {
+                HelpPage::Shortcuts => shortcuts_grid(ui),
+                HelpPage::Guide => help_text(ui, guide(self.lang), height),
+                HelpPage::Licenses => help_text(ui, LICENSES, height),
             });
+        if !open {
+            self.help = None;
+        }
     }
+}
+
+/// Tiêu đề trang trợ giúp (mục menu và tên cửa sổ).
+fn page_title(page: HelpPage) -> &'static str {
+    match page {
+        HelpPage::Guide => t("Hướng dẫn sử dụng"),
+        HelpPage::Shortcuts => t("Phím tắt"),
+        HelpPage::Licenses => t("Giấy phép"),
+    }
+}
+
+fn shortcuts_grid(ui: &mut Ui) {
+    Grid::new("shortcuts")
+        .striped(true)
+        .spacing([24.0, 6.0])
+        .show(ui, |ui| {
+            for (key, what) in SHORTCUTS {
+                ui.label(RichText::new(t(key)).monospace().strong());
+                ui.label(t(what));
+                ui.end_row();
+            }
+        });
+}
+
+/// Văn bản dài (hướng dẫn, giấy phép) trong vùng cuộn, chọn và copy được.
+fn help_text(ui: &mut Ui, text: &str, max_height: f32) {
+    egui::ScrollArea::vertical()
+        .max_height(max_height)
+        .show(ui, |ui| {
+            ui.set_width(680.0);
+            ui.add(egui::Label::new(RichText::new(text).monospace()).selectable(true));
+        });
 }
 
 /// Nhãn menu ngôn ngữ: luôn kèm chữ "Language" để người không đọc được ngôn ngữ hiện tại vẫn

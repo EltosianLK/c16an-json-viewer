@@ -13,6 +13,7 @@ use jv_core::{Config, FileSource, JvError, StructuralIndex};
 use crate::command::Command;
 use crate::document::Document;
 use crate::edit::{EditJob, Editor};
+use crate::help::HelpPage;
 use crate::job::Job;
 use crate::results::Results;
 use crate::settings;
@@ -129,8 +130,8 @@ pub struct JvApp {
     pub viewport_rows: (usize, usize),
     /// Tiêu đề cửa sổ hiện tại.
     pub title: String,
-    /// Đang mở bảng phím tắt.
-    pub show_shortcuts: bool,
+    /// Trang trợ giúp đang mở (hướng dẫn, phím tắt, giấy phép).
+    pub help: Option<HelpPage>,
     /// Logo c16an (nạp lần đầu khi cần vẽ).
     pub logo: Option<egui::TextureHandle>,
     /// Ngôn ngữ giao diện (đặt cho luồng UI đầu mỗi frame).
@@ -162,7 +163,7 @@ impl JvApp {
             focus_search: false,
             viewport_rows: (0, 30),
             title: String::new(),
-            show_shortcuts: false,
+            help: None,
             logo: None,
             lang: Lang::Vi,
             settings: None,

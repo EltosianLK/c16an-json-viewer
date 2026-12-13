@@ -35,9 +35,8 @@
 ## 다운로드
 
 미리 빌드된 Windows 64비트 버전은 저장소의 **Releases** 페이지에 있습니다 (설치 불필요):
-- `c16an-json-viewer-…-win64.exe`: 내려받아 바로 실행.
-- `c16an-JSON-Viewer-…-win64.zip`: exe와 안내서, 라이선스, 아이콘; 압축을 풀고
-  `c16an-json-viewer.exe`를 실행.
+`c16an-JSON-Viewer-…-win64.zip` 안에는 단독 실행 파일 `c16an-json-viewer.exe` 하나만 있습니다. 압축을 풀고
+실행하세요. 안내, 라이선스, 아이콘, 글꼴은 모두 exe에 내장되어 있습니다 (메뉴 **도움말**).
 
 ## 빌드
 
@@ -125,7 +124,7 @@ Linux: `~/.config/c16an-json-viewer/settings.txt`). 천 단위 구분 기호는 
   언어.
 - **도구**: JSON 구조 검사 (`F7`), 압축 형식으로 내보내기 (compact)…, 공백 2칸·4칸 또는 Tab 들여쓰기로 보기 좋게
   내보내기 (pretty), 표를 CSV로 내보내기…, 배열 필드 통계, .zip 파일로 압축.
-- **도움말**: 단축키, 개발자에게 커피 한 잔 (MoMo 페이지 열기).
+- **도움말**: 사용 안내 (인터페이스 언어로), 단축키, 라이선스, 개발자에게 커피 한 잔 (MoMo 페이지 열기).
 
 파일을 열기 전처럼 아직 사용할 수 없는 항목은 회색으로 표시됩니다.
 
@@ -370,8 +369,8 @@ Lỗi: JSON không hợp lệ tại offset 96: số không được có chữ s�
 - `main`에 푸시하거나 풀 리퀘스트를 열 때마다 GitHub Actions가 Linux와 Windows에서 `cargo fmt --check`,
   `clippy`, `cargo test`를 실행합니다 (`.github/workflows/ci.yml`).
 - 릴리스: `v0.4.0` 형식의 태그를 만들어 푸시합니다 (`git tag v0.4.0 && git push origin v0.4.0`).
-  `release.yml` 워크플로가 Windows 버전을 빌드하고 zip(exe, 아이콘, README, 안내서, LICENSE)으로 묶어
-  Releases 페이지에 첨부합니다.
+  `release.yml` 워크플로가 Windows 버전을 빌드하고 exe 하나만 zip으로 묶어
+  Releases 페이지에 첨부합니다. 빠른 안내는 `assets/guide/{vi,en,ko,zh}.txt`에 있으며 빌드 시 exe에 내장됩니다.
 
 ## 개발자 후원
 
@@ -385,5 +384,5 @@ MIT — [`LICENSE`](LICENSE) 참조.
 
 앱에 내장된 글꼴: Roboto와 Roboto Mono (© The Roboto Project Authors), Noto Sans CJK SC 서브셋 (© Adobe),
 SIL Open Font License 1.1 — [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) 및
-[`assets/fonts/OFL-NotoSansCJK.txt`](assets/fonts/OFL-NotoSansCJK.txt) 참조 (릴리스 zip에서는
-`OFL-fonts.txt`, `OFL-NotoSansCJK.txt`).
+[`assets/fonts/OFL-NotoSansCJK.txt`](assets/fonts/OFL-NotoSansCJK.txt) 참조 (앱의
+**도움말 → 라이선스**에서도 전문을 볼 수 있습니다).
