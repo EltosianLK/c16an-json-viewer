@@ -2,7 +2,7 @@
 
 # c16an JSON Viewer — view very large JSON files (Rust)
 
-[Tiếng Việt](README.md) · **English** · [한국어](README.ko.md) · [中文](README.zh.md)
+[Tiếng Việt](README.md) · **English** · [한국어](README.ko.md) · [中文](README.zh.md) · [Français](README.fr.md) · [Español](README.es.md)
 
 A desktop app for viewing JSON files from 1 GB to 50 GB, with a command-line tool. Design:
 
@@ -14,7 +14,7 @@ A desktop app for viewing JSON files from 1 GB to 50 GB, with a command-line too
 - **Search runs in the background** and expands the tree to the match; **Find all** lists every match
   (path, line) in a table; the copied JSONPath works directly with the `get` command.
 - **One executable, `c16an-json-viewer`**, for both the GUI and the command line.
-- **Interface languages**: Tiếng Việt, English, 한국어, 中文 (menu **View → Language**).
+- **Interface languages**: Tiếng Việt, English, 한국어, 中文, Français, Español (menu **View → Language**).
 
 ![Welcome screen](docs/gui-man-hinh-chao.png)
 ![Tree navigation](docs/gui-dieu-huong.png)
@@ -87,10 +87,11 @@ one is being indexed cancels the old job.
 
 ### Language
 
-The interface is available in **Tiếng Việt, English, 한국어 and 中文**. Choose it in **View → Language**
+The interface is available in **Tiếng Việt, English, 한국어, 中文, Français and Español**. Choose it in **View → Language**
 or in the drop-down on the welcome screen. The choice takes effect immediately and is remembered
 (`%APPDATA%\c16an-json-viewer\settings.txt` on Windows, `~/.config/c16an-json-viewer/settings.txt`
-on Linux). Thousands are separated with `.` in Vietnamese and `,` in the other languages. Chinese and
+on Linux). Thousands are separated with `.` in Vietnamese and Spanish, a space in French and `,` in the other
+languages. Chinese and
 Korean text uses an embedded subset of Noto Sans CJK, so no fonts need to be installed.
 
 The command line (`check`, `find`, `csv`…) always prints messages in Vietnamese.
@@ -164,7 +165,9 @@ another file is opened.
 The interface uses **Roboto**, JSON data uses **Roboto Mono**, plus a **Noto Sans CJK** subset for
 Chinese/Korean interface text. All are embedded in the program (no dependency on installed fonts).
 
-The right-hand panel shows the path, type and size of the selected node. Values ≤ 1 MB are
+The right-hand panel shows the path, type and size of the selected node; for a string it also shows the
+**length** of the decoded text in characters and in UTF-8 bytes (like Oracle `LENGTH` / `LENGTHB`:
+`"Hà Nội"` → 6 characters · 9 bytes). Values ≤ 1 MB are
 pretty-printed, keeping key order and the original spelling of numbers/strings; larger values show only
 the first 64 KB raw. **Copy value** copies the raw value, up to 16 MB.
 

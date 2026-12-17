@@ -6,10 +6,12 @@ c16an JSON Viewer — 快速指南
 1. 图形界面
    • 双击 c16an-json-viewer.exe → 点击“打开文件…”（Ctrl+O），或把 .json 文件拖到窗口中。
    • 也可以把 .json 文件拖到 c16an-json-viewer.exe 图标上。
-   • 语言：菜单 视图 → 语言 / Language（Tiếng Việt、English、한국어、中文）。
+   • 语言：菜单 视图 → 语言 / Language（Tiếng Việt、English、한국어、中文、Français、Español）。
      选择会被保存。命令行始终以越南语输出。
    • 搜索框：输入文字查找包含它的位置；用双引号 "…" 括起来则只查找完全匹配。
      Aa 按钮（Alt+C）：区分大小写；忽略重音按钮（Alt+D）："ha noi" 匹配 "Hà Nội"。
+   • 选择一个节点：右侧面板显示路径、类型、大小；如果是字符串，还显示
+     按字符和按 UTF-8 字节计算的长度。
    • 选择一个数组后按 Ctrl+T 以表格查看；导出 CSV… 后用 Excel 打开。
    • “统计”按钮：统计每个字段的存在 / 缺失 / null 数量、类型和常见值。
    • F7：检查 JSON 结构，准确报告出错的行和列。

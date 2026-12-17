@@ -1,5 +1,5 @@
 //! Đa ngôn ngữ kiểu gettext: **khoá là chính câu tiếng Việt** trong mã nguồn, bảng
-//! [`catalog`] cho bản tiếng Anh / Hàn / Trung. Chuỗi có tham số dùng chỗ trống đánh số `{0}`,
+//! [`catalog`] cho bản tiếng Anh / Hàn / Trung / Pháp / Tây Ban Nha. Chuỗi có tham số dùng chỗ trống đánh số `{0}`,
 //! `{1}`… (trật tự từ mỗi ngôn ngữ một khác) qua macro [`crate::tr!`].
 //!
 //! Ngôn ngữ hiện tại lưu **theo luồng**: giao diện đặt cho luồng UI, job nền thừa hưởng lúc
@@ -24,11 +24,15 @@ pub enum Lang {
     Ko,
     /// Tiếng Trung giản thể.
     Zh,
+    /// Tiếng Pháp.
+    Fr,
+    /// Tiếng Tây Ban Nha.
+    Es,
 }
 
 impl Lang {
     /// Mọi ngôn ngữ, theo thứ tự cột của bảng dịch.
-    pub const ALL: [Lang; 4] = [Lang::Vi, Lang::En, Lang::Ko, Lang::Zh];
+    pub const ALL: [Lang; 6] = [Lang::Vi, Lang::En, Lang::Ko, Lang::Zh, Lang::Fr, Lang::Es];
 
     /// Tên ngôn ngữ viết bằng chính ngôn ngữ đó (cho menu chọn).
     pub fn native_name(self) -> &'static str {
@@ -37,16 +41,20 @@ impl Lang {
             Lang::En => "English",
             Lang::Ko => "한국어",
             Lang::Zh => "简体中文",
+            Lang::Fr => "Français",
+            Lang::Es => "Español",
         }
     }
 
-    /// Mã ngắn (`vi`, `en`, `ko`, `zh`) để lưu cấu hình.
+    /// Mã ngắn (`vi`, `en`, `ko`, `zh`, `fr`, `es`) để lưu cấu hình.
     pub fn code(self) -> &'static str {
         match self {
             Lang::Vi => "vi",
             Lang::En => "en",
             Lang::Ko => "ko",
             Lang::Zh => "zh",
+            Lang::Fr => "fr",
+            Lang::Es => "es",
         }
     }
 
@@ -58,11 +66,12 @@ impl Lang {
             .find(|l| l.code().eq_ignore_ascii_case(code))
     }
 
-    /// Dấu phân cách hàng nghìn.
+    /// Dấu phân cách hàng nghìn (tiếng Pháp: khoảng trắng không ngắt dòng).
     pub fn thousands_separator(self) -> char {
         match self {
-            Lang::Vi => '.',
+            Lang::Vi | Lang::Es => '.',
             Lang::En | Lang::Ko | Lang::Zh => ',',
+            Lang::Fr => '\u{a0}',
         }
     }
 
@@ -85,14 +94,14 @@ pub fn lang() -> Lang {
     CURRENT.with(Cell::get)
 }
 
-/// Cả bảng dịch: mỗi hàng `[vi, en, ko, zh]` (giao diện dùng để kiểm tra phông chữ đủ glyph).
-pub fn catalog() -> &'static [[&'static str; 4]] {
+/// Cả bảng dịch: mỗi hàng `[vi, en, ko, zh, fr, es]` (giao diện dùng để kiểm tra phông chữ đủ glyph).
+pub fn catalog() -> &'static [[&'static str; 6]] {
     catalog::ENTRIES
 }
 
 /// Bảng tra: câu tiếng Việt → hàng bản dịch.
-fn table() -> &'static HashMap<&'static str, &'static [&'static str; 4]> {
-    static TABLE: OnceLock<HashMap<&'static str, &'static [&'static str; 4]>> = OnceLock::new();
+fn table() -> &'static HashMap<&'static str, &'static [&'static str; 6]> {
+    static TABLE: OnceLock<HashMap<&'static str, &'static [&'static str; 6]>> = OnceLock::new();
     TABLE.get_or_init(|| catalog::ENTRIES.iter().map(|row| (row[0], row)).collect())
 }
 

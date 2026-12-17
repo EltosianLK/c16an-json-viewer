@@ -33,13 +33,22 @@ fn lang_codes_round_trip() {
         assert_eq!(Lang::from_code(l.code()), Some(l));
     }
     assert_eq!(Lang::from_code(" EN\n"), Some(Lang::En));
-    assert_eq!(Lang::from_code("fr"), None);
+    assert_eq!(Lang::from_code("fr"), Some(Lang::Fr));
+    assert_eq!(Lang::from_code(" ES "), Some(Lang::Es));
+    assert_eq!(Lang::from_code("de"), None);
 }
 
 #[test]
 fn group_digits_follows_language() {
     set_lang(Lang::En);
     assert_eq!(crate::preview::group_digits(1_234_567), "1,234,567");
+    set_lang(Lang::Fr);
+    assert_eq!(
+        crate::preview::group_digits(1_234_567),
+        "1\u{a0}234\u{a0}567"
+    );
+    set_lang(Lang::Es);
+    assert_eq!(crate::preview::group_digits(1_234_567), "1.234.567");
     set_lang(Lang::Vi);
     assert_eq!(crate::preview::group_digits(1_234_567), "1.234.567");
 }
@@ -69,15 +78,17 @@ const HAN: &[(u32, u32)] = &[(0x4E00, 0x9FFF)];
 fn catalog_rows_are_complete_and_consistent() {
     let mut seen = HashSet::new();
     for row in catalog::ENTRIES {
-        let [vi, en, ko, zh] = *row;
+        let [vi, en, ko, zh, fr, es] = *row;
         assert!(seen.insert(vi), "khoá trùng: {vi}");
-        for (name, text) in [("en", en), ("ko", ko), ("zh", zh)] {
+        for (name, text) in [("en", en), ("ko", ko), ("zh", zh), ("fr", fr), ("es", es)] {
             assert!(!text.trim().is_empty(), "{name} rỗng: {vi}");
             assert_eq!(slots(text), slots(vi), "{name} lệch chỗ trống: {vi}");
         }
         // Ví dụ tiếng Việt ("Hà Nội") trong bản dịch là hợp lệ; chỉ cấm để nguyên câu gốc.
         let viet = vi.chars().any(|c| !c.is_ascii() && c.is_alphabetic());
-        assert!(!viet || en != vi, "en chưa dịch: {vi}");
+        for (name, text) in [("en", en), ("fr", fr), ("es", es)] {
+            assert!(!viet || text != vi, "{name} chưa dịch: {vi}");
+        }
         assert!(has(ko, HANGUL), "ko không có chữ Hàn: {vi} → {ko}");
         assert!(has(zh, HAN), "zh không có chữ Hán: {vi} → {zh}");
     }

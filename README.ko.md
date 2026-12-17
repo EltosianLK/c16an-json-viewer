@@ -2,7 +2,7 @@
 
 # c16an JSON Viewer — 초대용량 JSON 파일 뷰어 (Rust)
 
-[Tiếng Việt](README.md) · [English](README.en.md) · **한국어** · [中文](README.zh.md)
+[Tiếng Việt](README.md) · [English](README.en.md) · **한국어** · [中文](README.zh.md) · [Français](README.fr.md) · [Español](README.es.md)
 
 1 GB부터 50 GB까지의 JSON 파일을 보는 데스크톱 앱이며, 명령줄 도구도 함께 제공합니다. 설계:
 
@@ -14,7 +14,7 @@
 - **검색은 백그라운드 스레드에서 실행**되며 찾은 노드까지 자동으로 펼칩니다. **모두 찾기**는 모든 결과(경로, 행)를
   표로 보여 주며, 복사한 JSONPath는 `get` 명령에 바로 사용할 수 있습니다.
 - GUI와 명령줄 모두 **실행 파일 하나 `c16an-json-viewer`** 로 동작합니다.
-- **인터페이스 언어**: Tiếng Việt, English, 한국어, 中文 (메뉴 **보기 → 언어**).
+- **인터페이스 언어**: Tiếng Việt, English, 한국어, 中文, Français, Español (메뉴 **보기 → 언어**).
 
 ![시작 화면](docs/gui-man-hinh-chao.png)
 ![트리 탐색](docs/gui-dieu-huong.png)
@@ -85,10 +85,10 @@ c16an-json-viewer [file.json]
 
 ### 언어
 
-인터페이스는 **Tiếng Việt, English, 한국어, 中文**을 지원합니다. **보기 → 언어** 메뉴나 시작 화면의 드롭다운에서
+인터페이스는 **Tiếng Việt, English, 한국어, 中文, Français, Español**을 지원합니다. **보기 → 언어** 메뉴나 시작 화면의 드롭다운에서
 선택하세요. 선택은 즉시 적용되고 저장됩니다 (Windows: `%APPDATA%\c16an-json-viewer\settings.txt`,
-Linux: `~/.config/c16an-json-viewer/settings.txt`). 천 단위 구분 기호는 베트남어에서 `.`, 다른 언어에서는
-`,`입니다. 한국어와 중국어 텍스트는 내장된 Noto Sans CJK 서브셋을 사용하므로 글꼴을 설치할 필요가 없습니다.
+Linux: `~/.config/c16an-json-viewer/settings.txt`). 천 단위 구분 기호는 베트남어와 스페인어에서 `.`, 프랑스어에서
+공백, 다른 언어에서는 `,`입니다. 한국어와 중국어 텍스트는 내장된 Noto Sans CJK 서브셋을 사용하므로 글꼴을 설치할 필요가 없습니다.
 
 명령줄(`check`, `find`, `csv`…)은 항상 베트남어로 메시지를 출력합니다.
 
@@ -159,7 +159,8 @@ JSONPath, 값 미리보기가 표시되며, 검색하는 동안 결과가 점차
 인터페이스는 **Roboto**, JSON 데이터는 **Roboto Mono**, 한국어/중국어 인터페이스 텍스트는 **Noto Sans CJK**
 서브셋을 사용합니다. 모두 프로그램에 내장되어 있어 설치된 글꼴에 의존하지 않습니다.
 
-오른쪽 패널에는 선택한 노드의 경로, 유형, 크기가 표시됩니다. 1 MB 이하의 값은 키 순서와 숫자/문자열의 원래
+오른쪽 패널에는 선택한 노드의 경로, 유형, 크기가 표시되며, 문자열이면 디코딩한 텍스트의 **길이**를 문자 수와
+UTF-8 바이트 수로 함께 표시합니다 (Oracle `LENGTH` / `LENGTHB`와 같음: `"Hà Nội"` → 6자 · 9바이트). 1 MB 이하의 값은 키 순서와 숫자/문자열의 원래
 표기를 유지하며 보기 좋게 출력하고, 더 큰 값은 처음 64 KB 원본만 표시합니다. **값 복사**는 원본 값을 최대
 16 MB까지 복사합니다.
 

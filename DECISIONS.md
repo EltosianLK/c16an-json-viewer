@@ -380,3 +380,14 @@ Các quyết định thiết kế khi spec chưa nêu rõ (ưu tiên KISS).
     trên GitHub. Hướng dẫn hiện bằng phông mono nên bản rút gọn CJK được cắt lại cả theo chữ của
     hướng dẫn (686 ký tự, 181 KiB); test glyph kiểm cả hướng dẫn. Dòng lệnh không có lệnh xem giấy
     phép (YAGNI).
+96. **Thêm tiếng Pháp và Tây Ban Nha; độ dài chuỗi ở panel chi tiết.** Bảng dịch thành 6 cột
+    `[vi, en, ko, zh, fr, es]`; test bắt buộc fr/es không để nguyên câu tiếng Việt và khớp chỗ trống
+    `{n}`. Phân cách hàng nghìn: `.` cho tiếng Việt và Tây Ban Nha, khoảng trắng không ngắt (U+00A0,
+    Roboto có sẵn) cho tiếng Pháp. Khoá `Sửa` dùng chung cho menu và nút nên chọn từ hợp cả hai
+    (`Modifier` / `Editar`). Hướng dẫn nhúng thêm `assets/guide/{fr,es}.txt`, README thêm `.fr` / `.es`.
+    - Khi chọn một chuỗi, panel chi tiết ghi **"Độ dài: N ký tự · M byte (UTF-8)"** của chuỗi đã
+      giải mã escape — đúng nghĩa `LENGTH` / `LENGTHB` của Oracle, để đối chiếu độ dài cột khi nạp
+      dữ liệu. `preview::string_length` đếm tại chỗ khi chuỗi không có escape (không cấp phát), có
+      escape thì giải mã trước (`\u00e9` = 1 ký tự / 2 byte, cặp surrogate = 1 ký tự / 4 byte); kết
+      quả nằm trong `Detail` nên chỉ tính một lần mỗi lần chọn, kể cả chuỗi 100 MB. Số, `true`… không
+      hiện dòng này (độ dài của chúng không có ý nghĩa nghiệp vụ, YAGNI).

@@ -21,6 +21,8 @@ pub fn guide(lang: Lang) -> &'static str {
         Lang::En => include_str!("../../../assets/guide/en.txt"),
         Lang::Ko => include_str!("../../../assets/guide/ko.txt"),
         Lang::Zh => include_str!("../../../assets/guide/zh.txt"),
+        Lang::Fr => include_str!("../../../assets/guide/fr.txt"),
+        Lang::Es => include_str!("../../../assets/guide/es.txt"),
     }
 }
 
@@ -47,6 +49,8 @@ mod tests {
         assert!(guide(Lang::En).contains("Help menu"));
         assert!(guide(Lang::Ko).contains("도움말"));
         assert!(guide(Lang::Zh).contains("帮助"));
+        assert!(guide(Lang::Fr).contains("menu Aide"));
+        assert!(guide(Lang::Es).contains("menú Ayuda"));
         for needle in [
             "MIT License",
             "Roboto",

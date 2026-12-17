@@ -271,6 +271,7 @@ impl JvApp {
 
     fn detail_panel(&mut self, ui: &mut Ui, pal: &Palette) {
         let Some(doc) = self.doc.as_mut() else { return };
+        let length = doc.detail().and_then(|d| d.length);
         let row = doc.tree().row(doc.selected());
         let has_value = doc.selected_raw().is_some();
         let info = match (doc.selected_raw(), row.kind) {
@@ -283,6 +284,15 @@ impl JvApp {
         section(ui, pal, t("ĐƯỜNG DẪN"));
         ui.add(Label::new(RichText::new(doc.selected_path()).monospace()).wrap());
         ui.label(RichText::new(info).color(pal.muted));
+        if let Some(len) = length {
+            // Như LENGTH / LENGTHB: số ký tự và số byte UTF-8 của chuỗi đã giải mã.
+            let text = tr!(
+                "Độ dài: {0} ký tự · {1} byte (UTF-8)",
+                group_digits(len.chars),
+                group_digits(len.bytes)
+            );
+            ui.label(RichText::new(text).color(pal.muted));
+        }
         ui.add_space(4.0);
         let is_array = matches!(row.kind, RowKind::Value(ValueKind::Array));
         let (copy_path, copy_value, table, stats) = ui

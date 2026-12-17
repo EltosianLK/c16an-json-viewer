@@ -2,7 +2,7 @@
 
 # c16an JSON Viewer — 超大 JSON 文件查看器（Rust）
 
-[Tiếng Việt](README.md) · [English](README.en.md) · [한국어](README.ko.md) · **中文**
+[Tiếng Việt](README.md) · [English](README.en.md) · [한국어](README.ko.md) · **中文** · [Français](README.fr.md) · [Español](README.es.md)
 
 用于查看 1 GB 到 50 GB JSON 文件的桌面应用，并附带命令行工具。设计要点：
 
@@ -14,7 +14,7 @@
 - **搜索在后台线程运行**，并自动展开到匹配的节点；**查找全部**把所有结果（路径、行号）列成表格；
   复制的 JSONPath 可直接用于 `get` 命令。
 - **同一个可执行文件 `c16an-json-viewer`** 同时提供图形界面和命令行。
-- **界面语言**：Tiếng Việt、English、한국어、中文（菜单 **视图 → 语言**）。
+- **界面语言**：Tiếng Việt、English、한국어、中文、Français、Español（菜单 **视图 → 语言**）。
 
 ![欢迎界面](docs/gui-man-hinh-chao.png)
 ![树导航](docs/gui-dieu-huong.png)
@@ -83,9 +83,9 @@ c16an-json-viewer [file.json]
 
 ### 语言
 
-界面支持 **Tiếng Việt、English、한국어、中文**。在 **视图 → 语言** 菜单或欢迎界面的下拉框中选择。选择立即生效
+界面支持 **Tiếng Việt、English、한국어、中文、Français、Español**。在 **视图 → 语言** 菜单或欢迎界面的下拉框中选择。选择立即生效
 并会被保存（Windows：`%APPDATA%\c16an-json-viewer\settings.txt`，Linux：
-`~/.config/c16an-json-viewer/settings.txt`）。千位分隔符在越南语中为 `.`，其他语言为 `,`。中文和韩文使用
+`~/.config/c16an-json-viewer/settings.txt`）。千位分隔符在越南语和西班牙语中为 `.`，法语中为空格，其他语言为 `,`。中文和韩文使用
 内置的 Noto Sans CJK 子集字体，无需另外安装字体。
 
 命令行（`check`、`find`、`csv`…）始终以越南语输出信息。
@@ -152,7 +152,8 @@ macOS 或 Word 复制的数据）都支持。输入带重音的查询也可以�
 界面使用 **Roboto** 字体，JSON 数据使用 **Roboto Mono**，中文/韩文界面文字使用 **Noto Sans CJK** 子集。
 全部内置在程序中（不依赖系统已安装的字体）。
 
-右侧面板显示所选节点的路径、类型和大小。≤ 1 MB 的值会美化显示，保留键的顺序以及数字/字符串的原始写法；
+右侧面板显示所选节点的路径、类型和大小；如果是字符串，还会显示解码后文本的**长度**（字符数和 UTF-8 字节数，
+相当于 Oracle 的 `LENGTH` / `LENGTHB`：`"Hà Nội"` → 6 个字符 · 9 字节）。≤ 1 MB 的值会美化显示，保留键的顺序以及数字/字符串的原始写法；
 更大的值只显示前 64 KB 原始内容。**复制值** 复制原始值，最多 16 MB。
 
 ### 表格视图与导出 CSV

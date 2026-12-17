@@ -1,0 +1,37 @@
+c16an JSON Viewer — guía rápida
+
+Hay UN solo ejecutable: c16an-json-viewer.exe (interfaz + línea de comandos), sin instalación.
+Esta guía, los atajos de teclado y las licencias están en el menú Ayuda.
+
+1. Interfaz
+   • Haga doble clic en c16an-json-viewer.exe → «Abrir archivo…» (Ctrl+O), o arrastre un archivo .json a la ventana.
+   • O suelte un archivo .json sobre el icono de c16an-json-viewer.exe.
+   • Idioma: menú Ver → Idioma / Language (Tiếng Việt, English, 한국어, 中文, Français, Español).
+     La elección se recuerda. La línea de comandos siempre muestra sus mensajes en vietnamita.
+   • Cuadro de búsqueda: escriba un texto para encontrar dónde aparece; entre comillas dobles "…" para coincidencia exacta.
+     Botón Aa (Alt+C): distinguir mayúsculas; botón Ignorar acentos (Alt+D): "ha noi" coincide con "Hà Nội".
+   • Seleccione un nodo: el panel derecho muestra la ruta, el tipo, el tamaño y, si es una cadena,
+     su longitud en caracteres y en bytes UTF-8.
+   • Seleccione un array y pulse Ctrl+T para verlo como tabla; Exportar CSV… para abrirlo en Excel.
+   • Botón «Estadísticas»: presentes / ausentes / null, tipos y valores más frecuentes de cada campo.
+   • F7: validar la estructura JSON, con la línea y la columna exactas del error.
+   • F2 / Insert / Supr: editar, insertar, eliminar; Ctrl+Z deshacer; Ctrl+S guardar.
+   (Al hacer doble clic puede aparecer un instante una ventana negra: es normal.)
+
+2. Línea de comandos (PowerShell / cmd, en la carpeta del exe)
+   .\c16an-json-viewer.exe index "D:\data\file.json"
+   .\c16an-json-viewer.exe check "D:\data\file.json"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data[0]"
+   .\c16an-json-viewer.exe get   "D:\data\file.json" "$.data" > result.json
+   .\c16an-json-viewer.exe find  "D:\data\file.json" "ha noi" -i -a   (sin distinguir mayúsculas ni acentos)
+   .\c16an-json-viewer.exe csv   "D:\data\file.json" "$.items" -o tabla.csv
+   .\c16an-json-viewer.exe stats "D:\data\file.json" "$.items" > stats.tsv
+   .\c16an-json-viewer.exe zip   "D:\data\file.json"
+   .\c16an-json-viewer.exe --help
+
+   Abrir la interfaz desde la línea de comandos:  .\c16an-json-viewer.exe "D:\data\file.json"
+
+Requisitos: Windows 10/11 de 64 bits, tarjeta gráfica compatible con DirectX 12 o Vulkan.
+
+Nota: Windows SmartScreen puede mostrar una advertencia porque el archivo no está firmado →
+«Más información» → «Ejecutar de todas formas».

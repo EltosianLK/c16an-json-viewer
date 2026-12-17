@@ -2,7 +2,7 @@
 
 # c16an JSON Viewer — xem file JSON rất lớn (Rust)
 
-**Tiếng Việt** · [English](README.en.md) · [한국어](README.ko.md) · [中文](README.zh.md)
+**Tiếng Việt** · [English](README.en.md) · [한국어](README.ko.md) · [中文](README.zh.md) · [Français](README.fr.md) · [Español](README.es.md)
 
 Ứng dụng desktop xem file JSON từ 1 GB đến 50 GB, kèm công cụ dòng lệnh. Thiết kế:
 
@@ -13,7 +13,7 @@
 - **Cuộn ảo hoá**: chỉ vẽ các dòng đang thấy.
 - **Tìm kiếm ở luồng nền**, tự bung tới đúng nút; **Tìm tất cả** liệt kê mọi kết quả (đường dẫn, dòng) vào bảng; copy đường dẫn JSONPath dùng được ngay với lệnh `get`.
 - **Một file chạy duy nhất `c16an-json-viewer`** cho cả giao diện và dòng lệnh.
-- **Ngôn ngữ giao diện**: Tiếng Việt, English, 한국어, 中文 (menu **Xem → Ngôn ngữ / Language**).
+- **Ngôn ngữ giao diện**: Tiếng Việt, English, 한국어, 中文, Français, Español (menu **Xem → Ngôn ngữ / Language**).
 
 ![Màn hình chào](docs/gui-man-hinh-chao.png)
 ![Điều hướng cây](docs/gui-dieu-huong.png)
@@ -85,10 +85,10 @@ khi file cũ đang được lập chỉ mục, job cũ tự huỷ.
 
 ### Ngôn ngữ
 
-Giao diện có **Tiếng Việt, English, 한국어, 中文**. Chọn ở menu **Xem → Ngôn ngữ / Language** hoặc ô chọn trên
+Giao diện có **Tiếng Việt, English, 한국어, 中文, Français, Español**. Chọn ở menu **Xem → Ngôn ngữ / Language** hoặc ô chọn trên
 màn hình chào; đổi xong có hiệu lực ngay và được ghi nhớ cho lần sau (`%APPDATA%\c16an-json-viewer\settings.txt`
 trên Windows, `~/.config/c16an-json-viewer/settings.txt` trên Linux). Dấu phân cách hàng nghìn là `.` với
-tiếng Việt và `,` với các ngôn ngữ khác. Chữ Hàn, chữ Hán dùng phông Noto Sans CJK (bản rút gọn) nhúng sẵn,
+tiếng Việt và Tây Ban Nha, dấu cách với tiếng Pháp, `,` với các ngôn ngữ khác. Chữ Hàn, chữ Hán dùng phông Noto Sans CJK (bản rút gọn) nhúng sẵn,
 không cần cài thêm phông.
 
 Dòng lệnh (`check`, `find`, `csv`…) luôn in thông báo bằng tiếng Việt.
@@ -162,7 +162,9 @@ Giao diện dùng phông **Roboto**, dữ liệu JSON dùng **Roboto Mono**, ch�
 **Noto Sans CJK**. Tất cả được nhúng sẵn trong chương trình (không phụ thuộc phông cài trên máy) và hiển
 thị đủ dấu tiếng Việt.
 
-Panel bên phải hiển thị đường dẫn, kiểu và kích thước của nút đang chọn. Giá trị ≤ 1 MB được
+Panel bên phải hiển thị đường dẫn, kiểu và kích thước của nút đang chọn; nếu là chuỗi thì có thêm
+**độ dài** theo ký tự và theo byte UTF-8 của chuỗi đã giải mã (như `LENGTH` / `LENGTHB` của Oracle:
+`"Hà Nội"` → 6 ký tự · 9 byte). Giá trị ≤ 1 MB được
 pretty-print, giữ nguyên thứ tự khoá và cách viết số/chuỗi gốc; giá trị lớn hơn chỉ hiện 64 KB raw
 đầu tiên. Nút **Copy giá trị** copy giá trị raw, tối
 đa 16 MB.

@@ -51,7 +51,7 @@ mod tests {
         assert_eq!(load_lang(&path), None, "chưa có file");
         save_lang(&path, Lang::Ko).unwrap();
         assert_eq!(load_lang(&path), Some(Lang::Ko));
-        std::fs::write(&path, "# x\nlang=fr\n").unwrap();
+        std::fs::write(&path, "# x\nlang=de\n").unwrap();
         assert_eq!(load_lang(&path), None, "mã lạ");
         std::fs::write(&path, "\u{FEFF}theme=dark\r\n lang=zh \r\n").unwrap();
         assert_eq!(load_lang(&path), Some(Lang::Zh));

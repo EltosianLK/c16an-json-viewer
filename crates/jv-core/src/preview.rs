@@ -66,6 +66,39 @@ pub struct Detail {
     pub text: String,
     /// Thông báo kèm theo (bị cắt bớt, lỗi cú pháp…).
     pub note: Option<String>,
+    /// Độ dài chuỗi đã giải mã (chỉ có khi giá trị là chuỗi).
+    pub length: Option<TextLength>,
+}
+
+/// Độ dài một chuỗi JSON sau khi giải mã escape — như `LENGTH` / `LENGTHB` của Oracle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextLength {
+    /// Số ký tự Unicode.
+    pub chars: u64,
+    /// Số byte khi mã hoá UTF-8.
+    pub bytes: u64,
+}
+
+/// Độ dài của chuỗi JSON `raw` (gồm cả dấu `"`); `None` nếu `raw` không phải chuỗi.
+///
+/// Chuỗi không có escape được đếm tại chỗ, không cấp phát; có escape thì giải mã trước
+/// (`\u00e9` là 1 ký tự, 2 byte). Escape sai / UTF-8 hỏng → đếm theo cách hiển thị lossy.
+pub fn string_length(raw: &[u8]) -> Option<TextLength> {
+    let inner = raw.strip_prefix(b"\"")?.strip_suffix(b"\"")?;
+    let count = |s: &str| TextLength {
+        chars: s.chars().count() as u64,
+        bytes: s.len() as u64,
+    };
+    if !inner.contains(&b'\\') {
+        if let Ok(s) = std::str::from_utf8(inner) {
+            return Some(count(s));
+        }
+    }
+    let span = Span {
+        start: 0,
+        end: raw.len() as u64,
+    };
+    Some(count(&decode_string(raw, span)))
 }
 
 /// Giá trị ≤ `cfg.detail_max_bytes` → pretty-print (giữ nguyên thứ tự khoá và cách viết
@@ -73,6 +106,7 @@ pub struct Detail {
 /// thước. Lỗi cú pháp hoặc kết quả quá dài → raw + thông báo.
 pub fn detail(bytes: &[u8], value: Span, cfg: &Config) -> Detail {
     let raw = slice(bytes, value);
+    let length = string_length(raw);
     if value.len() > cfg.detail_max_bytes {
         let head = raw_prefix(raw, cfg.detail_raw_bytes);
         return Detail {
@@ -82,6 +116,7 @@ pub fn detail(bytes: &[u8], value: Span, cfg: &Config) -> Detail {
                 human_size(value.len()),
                 human_size(head.len() as u64)
             )),
+            length,
         };
     }
     let limit = cfg.detail_max_bytes.saturating_mul(PRETTY_GROWTH_LIMIT);
@@ -91,7 +126,11 @@ pub fn detail(bytes: &[u8], value: Span, cfg: &Config) -> Detail {
     {
         Ok(_) => {
             let text = String::from_utf8_lossy(out.buf.trim_ascii_end()).into_owned();
-            return Detail { text, note: None };
+            return Detail {
+                text,
+                note: None,
+                length,
+            };
         }
         Err(crate::JvError::Output { .. }) => {
             crate::tr!("Giá trị lồng quá sâu để định dạng đẹp; hiển thị raw.")
@@ -103,6 +142,7 @@ pub fn detail(bytes: &[u8], value: Span, cfg: &Config) -> Detail {
     Detail {
         text: String::from_utf8_lossy(raw).into_owned(),
         note: Some(note),
+        length,
     }
 }
 
@@ -244,6 +284,38 @@ mod tests {
         let bytes = s.to_vec();
         let index = StructuralIndex::build(&bytes, &|_| {}, &AtomicBool::new(false)).unwrap();
         Navigator::new(Arc::new(bytes), Arc::new(index), 1000)
+    }
+
+    #[test]
+    fn string_length_counts_chars_and_utf8_bytes_after_unescaping() {
+        let len = |raw: &str| string_length(raw.as_bytes()).map(|l| (l.chars, l.bytes));
+        assert_eq!(len(r#""""#), Some((0, 0)));
+        assert_eq!(len(r#""KH0001""#), Some((6, 6)));
+        assert_eq!(len(r#""Hà Nội""#), Some((6, 9)));
+        assert_eq!(len(r#""Đắk Lắk""#), Some((7, 12)));
+        assert_eq!(
+            len(r#""a\"b\\c""#),
+            Some((5, 5)),
+            "escape tính theo ký tự đã giải mã"
+        );
+        assert_eq!(len(r#""\u00e9\n""#), Some((2, 3)));
+        assert_eq!(
+            len(r#""\ud83d\ude00""#),
+            Some((1, 4)),
+            "cặp surrogate là một ký tự"
+        );
+        assert_eq!(len("\"한국어\""), Some((3, 9)));
+        assert_eq!(len("123"), None);
+        assert_eq!(len("null"), None);
+        assert_eq!(len("\""), None);
+        let cfg = Config::default();
+        let bytes = br#"{"a":"x\u00e9","b":5}"#;
+        let d = detail(bytes, Span { start: 5, end: 14 }, &cfg);
+        assert_eq!(d.length, Some(TextLength { chars: 2, bytes: 3 }));
+        assert_eq!(
+            detail(bytes, Span { start: 19, end: 20 }, &cfg).length,
+            None
+        );
     }
 
     fn previews(s: &[u8], max: usize) -> Vec<String> {

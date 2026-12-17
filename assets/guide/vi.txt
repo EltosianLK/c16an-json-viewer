@@ -6,10 +6,12 @@ Hướng dẫn, phím tắt và giấy phép đều nằm sẵn trong menu Trợ
 1. Giao diện
    • Nhấp đúp c16an-json-viewer.exe → bấm "Mở file…" (Ctrl+O), hoặc kéo-thả file .json vào cửa sổ.
    • Hoặc kéo file .json thả lên biểu tượng c16an-json-viewer.exe.
-   • Đổi ngôn ngữ: menu Xem → Ngôn ngữ / Language (Tiếng Việt, English, 한국어, 中文).
+   • Đổi ngôn ngữ: menu Xem → Ngôn ngữ / Language (Tiếng Việt, English, 한국어, 中文, Français, Español).
      Lựa chọn được ghi nhớ. Dòng lệnh luôn in tiếng Việt.
    • Ô tìm kiếm: gõ chữ để tìm chỗ chứa; đặt trong ngoặc kép "…" để khớp chính xác.
      Nút Aa (Alt+C): phân biệt hoa thường; nút Bỏ dấu (Alt+D): "ha noi" khớp "Hà Nội".
+   • Chọn một nút: panel bên phải ghi đường dẫn, kiểu, kích thước; nếu là chuỗi thì có thêm
+     độ dài theo ký tự và theo byte UTF-8.
    • Chọn một mảng (array) rồi bấm Ctrl+T để xem dạng bảng; Xuất CSV… để mở bằng Excel.
    • Nút "Thống kê": đếm có / thiếu / null, kiểu, giá trị phổ biến của từng trường.
    • F7: kiểm tra cấu trúc JSON, báo đúng dòng, cột lỗi.

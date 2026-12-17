@@ -6,10 +6,12 @@ This guide, the keyboard shortcuts and the licences are all in the Help menu.
 1. GUI
    • Double-click c16an-json-viewer.exe → click "Open file…" (Ctrl+O), or drag a .json file onto the window.
    • Or drop a .json file onto the c16an-json-viewer.exe icon.
-   • Language: menu View → Language (Tiếng Việt, English, 한국어, 中文).
+   • Language: menu View → Language (Tiếng Việt, English, 한국어, 中文, Français, Español).
      The choice is remembered. The command line always prints Vietnamese.
    • Search box: type text to find where it occurs; put it in double quotes "…" for an exact match.
      Button Aa (Alt+C): match case; button Ignore accents (Alt+D): "ha noi" matches "Hà Nội".
+   • Select a node: the right panel shows its path, type, size and, for a string,
+     its length in characters and in UTF-8 bytes.
    • Select an array and press Ctrl+T to view it as a table; Export CSV… to open it in Excel.
    • "Profile" button: present / missing / null counts, types and most common values of every field.
    • F7: validate the JSON structure, reporting the exact error line and column.
